@@ -1,0 +1,5 @@
+2026-06-16 22:59:23,043 | INFO     | app.features.validation | Dropped 20/400 rows with missing/inf features
+2026-06-16 22:59:23,599 | INFO     | app.models.trainer | Trained model; test metrics: {'accuracy': 0.3026315789473684, 'f1_macro': 0.2824484157817491, 'n': 76}
+2026-06-16 22:59:23,609 | INFO     | app.models.registry | Saved model testmodel (current=True)
+2026-06-16 22:59:23,723 | INFO     | app.features.validation | Dropped 20/400 rows with missing/inf features
+2026-06-16 22:59:23,726 | INFO     | app.models.predictor | Prediction for BTC/USD: SELL (p=0.638)

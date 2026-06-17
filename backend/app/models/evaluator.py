@@ -1,0 +1,56 @@
+"""Model evaluation and backtesting."""
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+from sklearn.metrics import accuracy_score, f1_score
+
+from app.core.logging import get_logger
+
+logger = get_logger(__name__)
+
+
+def classification_metrics(estimator, X: pd.DataFrame, y_true: pd.Series) -> dict[str, float]:
+    """Standard classification metrics on a held-out set."""
+    y_pred = estimator.predict(X)
+    return {
+        "accuracy": float(accuracy_score(y_true, y_pred)),
+        "f1_macro": float(f1_score(y_true, y_pred, average="macro", zero_division=0)),
+        "n": int(len(y_true)),
+    }
+
+
+def backtest(signals: pd.Series, returns: pd.Series, fee: float = 0.0) -> dict[str, float]:
+    """Naive long/flat backtest.
+
+    - `signals`: BUY/SELL/HOLD aligned to each period.
+    - `returns`: that period's realized return (e.g. next-day return).
+    - Strategy: hold the asset on BUY, stay flat otherwise; subtract `fee` on
+      each position change.
+
+    Returns summary stats (total/annualized return, Sharpe, max drawdown).
+    """
+    aligned = pd.DataFrame({"signal": signals, "ret": returns}).dropna()
+    position = (aligned["signal"] == "BUY").astype(int)
+    changes = position.diff().abs().fillna(position.abs())
+    strat_ret = position * aligned["ret"] - changes * fee
+
+    equity = (1 + strat_ret).cumprod()
+    total_return = float(equity.iloc[-1] - 1) if len(equity) else 0.0
+
+    daily_std = float(strat_ret.std())
+    sharpe = float(np.sqrt(365) * strat_ret.mean() / daily_std) if daily_std else 0.0
+
+    running_max = equity.cummax()
+    drawdown = (equity / running_max - 1.0) if len(equity) else pd.Series(dtype=float)
+    max_drawdown = float(drawdown.min()) if len(drawdown) else 0.0
+
+    metrics = {
+        "total_return": total_return,
+        "sharpe": sharpe,
+        "max_drawdown": max_drawdown,
+        "n_periods": int(len(aligned)),
+        "n_trades": int(changes.sum()),
+    }
+    logger.info("Backtest: %s", metrics)
+    return metrics

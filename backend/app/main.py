@@ -3,22 +3,22 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-# from app.api.router import router          # uncomment when routes are ready
-# from app.core.scheduler import start_scheduler  # uncomment when scheduler is ready
+from app.api.router import router
+from app.core.logging import get_logger
+from app.core.scheduler import start_scheduler, stop_scheduler
+
+logger = get_logger(__name__)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # --- Startup ---
-    # TODO: init DB connection pool
-    # TODO: load ML model into memory
-    # TODO: start APScheduler jobs
-    print("Starting up...")
+    logger.info("Starting up...")
+    start_scheduler()
     yield
     # --- Shutdown ---
-    # TODO: close DB connections
-    # TODO: stop scheduler
-    print("Shutting down...")
+    logger.info("Shutting down...")
+    stop_scheduler()
 
 
 app = FastAPI(
@@ -39,7 +39,7 @@ app.add_middleware(
 )
 
 # --- Routes ---
-# app.include_router(router, prefix="/api/v1")  # uncomment when routes are ready
+app.include_router(router, prefix="/api/v1")
 
 
 # --- Health Check ---
