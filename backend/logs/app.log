@@ -3,3 +3,42 @@
 2026-06-16 22:59:23,609 | INFO     | app.models.registry | Saved model testmodel (current=True)
 2026-06-16 22:59:23,723 | INFO     | app.features.validation | Dropped 20/400 rows with missing/inf features
 2026-06-16 22:59:23,726 | INFO     | app.models.predictor | Prediction for BTC/USD: SELL (p=0.638)
+2026-06-29 22:50:22,649 | INFO     | __main__ | Created tables: candles, predictions, trades
+2026-06-29 22:50:22,733 | WARNING  | __main__ | Skipping TimescaleDB setup: (psycopg2.errors.FeatureNotSupported) extension "timescaledb" is not available
+DETAIL:  Could not open extension control file "/usr/lib/postgresql/share/postgresql/extension/timescaledb.control": No such file or directory.
+HINT:  The extension must first be installed on the system where PostgreSQL is running.
+
+[SQL: CREATE EXTENSION IF NOT EXISTS timescaledb;]
+(Background on this error at: https://sqlalche.me/e/20/tw8g)
+2026-07-03 22:45:50,502 | INFO     | app.data.ingestion | Backfilling BTC/USD 1d from 2015-01-01T00:00:00+00:00
+2026-07-03 22:45:58,147 | INFO     | app.data.ingestion | Upserted 4203/4203 candles for BTC/USD
+2026-07-03 22:45:58,163 | INFO     | __main__ | Backfill complete: 4203 candles inserted
+2026-07-04 21:29:13,633 | INFO     | app.features.validation | Dropped 20/4203 rows with missing/inf features
+2026-07-04 21:29:18,282 | INFO     | app.models.trainer | Trained model; test metrics: {'accuracy': 0.31899641577060933, 'f1_macro': 0.2210936692193528, 'n': 837}
+2026-07-04 21:29:18,296 | INFO     | app.models.registry | Saved model 20260705_012918 (current=True)
+2026-07-04 21:29:18,296 | INFO     | __main__ | Trained model 20260705_012918 with metrics {'accuracy': 0.31899641577060933, 'f1_macro': 0.2210936692193528, 'n': 837}
+2026-07-05 02:21:18,736 | INFO     | app.features.validation | Dropped 20/4203 rows with missing/inf features
+2026-07-05 02:21:20,514 | INFO     | app.models.evaluator | Backtest: {'total_return': 0.4371091534843381, 'sharpe': 1.2635928741436044, 'max_drawdown': -0.08995284368992418, 'n_periods': 836, 'n_trades': 42}
+2026-07-05 02:29:22,540 | INFO     | app.features.validation | Dropped 20/4203 rows with missing/inf features
+2026-07-05 02:29:22,705 | INFO     | app.models.evaluator | Backtest: {'total_return': 0.4349907370429591, 'sharpe': 1.201846171502408, 'max_drawdown': -0.09543911321467669, 'n_periods': 836, 'n_trades': 36}
+2026-07-05 16:04:03,654 | INFO     | app.features.validation | Dropped 20/4203 rows with missing/inf features
+2026-07-05 16:04:04,945 | INFO     | app.models.evaluator | Backtest: {'total_return': 2.9925295288151226, 'sharpe': 1.356538400629903, 'max_drawdown': -0.533945741136294, 'n_periods': 697, 'n_trades': 123}
+2026-07-05 16:04:07,847 | INFO     | app.models.evaluator | Backtest: {'total_return': 1.4423878458652948, 'sharpe': 1.1221909661292846, 'max_drawdown': -0.42433475920972497, 'n_periods': 697, 'n_trades': 126}
+2026-07-05 16:04:13,068 | INFO     | app.models.evaluator | Backtest: {'total_return': 0.045093301361585514, 'sharpe': 0.3863101274411488, 'max_drawdown': -0.0716160362315873, 'n_periods': 697, 'n_trades': 12}
+2026-07-05 16:04:23,398 | INFO     | app.models.evaluator | Backtest: {'total_return': 1.1749319612846492, 'sharpe': 1.3360012398682912, 'max_drawdown': -0.4167709921566337, 'n_periods': 697, 'n_trades': 148}
+2026-07-05 16:04:34,508 | INFO     | app.models.evaluator | Backtest: {'total_return': 0.15429263624048173, 'sharpe': 0.49372215612822506, 'max_drawdown': -0.1851114389524433, 'n_periods': 696, 'n_trades': 36}
+2026-07-05 16:04:34,511 | INFO     | app.models.trainer | Walk-forward summary: {'accuracy': {'mean': 0.3615494978479197, 'std': 0.02343473972923434}, 'baseline_acc': {'mean': 0.3615494978479196, 'std': 0.0685790266687617}, 'edge': {'mean': 1.1102230246251566e-17, 'std': 0.0713735462540764}, 'f1_macro': {'mean': 0.3136933293431676, 'std': 0.07254398518319351}, 'strategy_return': {'mean': 1.1618470547134268, 'std': 1.0670124200845068}, 'buy_hold_return': {'mean': 1.9218702104690486, 'std': 2.225454558260395}, 'sharpe': {'mean': 0.9389525780393706, 'std': 0.4169521969619354}}
+2026-07-05 23:07:19,858 | INFO     | app.features.validation | Dropped 20/4203 rows with missing/inf features
+2026-07-05 23:07:20,336 | INFO     | app.models.evaluator | Backtest: {'total_return': 0.9405838163393878, 'sharpe': 0.8378827576829251, 'max_drawdown': -0.607758388001229, 'n_periods': 697, 'n_trades': 269}
+2026-07-05 23:07:21,093 | INFO     | app.models.evaluator | Backtest: {'total_return': 3.2094741438352896, 'sharpe': 1.6628341259788078, 'max_drawdown': -0.3858217576612204, 'n_periods': 697, 'n_trades': 235}
+2026-07-05 23:07:22,190 | INFO     | app.models.evaluator | Backtest: {'total_return': 0.19008053295915905, 'sharpe': 0.5939698342412798, 'max_drawdown': -0.1766745304977102, 'n_periods': 697, 'n_trades': 28}
+2026-07-05 23:07:23,595 | INFO     | app.models.evaluator | Backtest: {'total_return': 1.0928467898201344, 'sharpe': 1.1753764719339155, 'max_drawdown': -0.4097872394455899, 'n_periods': 697, 'n_trades': 276}
+2026-07-05 23:07:25,304 | INFO     | app.models.evaluator | Backtest: {'total_return': -0.12464175287253498, 'sharpe': -0.18917563904293166, 'max_drawdown': -0.3035290416225702, 'n_periods': 696, 'n_trades': 112}
+2026-07-05 23:07:25,304 | INFO     | app.models.trainer | Walk-forward summary: {'accuracy': {'mean': 0.5153515064562411, 'std': 0.021442228628142775}, 'baseline_acc': {'mean': 0.5208034433285509, 'std': 0.024364912155355842}, 'edge': {'mean': -0.005451936872309904, 'std': 0.030250490000444104}, 'f1_macro': {'mean': 0.46950702292951385, 'std': 0.06605732013028234}, 'strategy_return': {'mean': 1.061668706016287, 'std': 1.1658216218980237}, 'buy_hold_return': {'mean': 1.9218702104690486, 'std': 2.225454558260395}, 'sharpe': {'mean': 0.8161775101587994, 'std': 0.6174841929747996}}
+2026-07-05 23:07:30,750 | INFO     | app.features.validation | Dropped 20/4203 rows with missing/inf features
+2026-07-05 23:07:31,170 | INFO     | app.models.evaluator | Backtest: {'total_return': 1.6897905343859088, 'sharpe': 1.0702584865613944, 'max_drawdown': -0.5997551016219898, 'n_periods': 697, 'n_trades': 225}
+2026-07-05 23:07:31,948 | INFO     | app.models.evaluator | Backtest: {'total_return': 4.595192941035421, 'sharpe': 1.9836234527610035, 'max_drawdown': -0.3276254439148053, 'n_periods': 697, 'n_trades': 121}
+2026-07-05 23:07:33,012 | INFO     | app.models.evaluator | Backtest: {'total_return': 0.1967997942283919, 'sharpe': 0.9598849142263612, 'max_drawdown': -0.04883101964625458, 'n_periods': 697, 'n_trades': 8}
+2026-07-05 23:07:34,442 | INFO     | app.models.evaluator | Backtest: {'total_return': 1.3517354302349047, 'sharpe': 1.3403330640894848, 'max_drawdown': -0.29396078734380393, 'n_periods': 697, 'n_trades': 128}
+2026-07-05 23:07:36,242 | INFO     | app.models.evaluator | Backtest: {'total_return': -0.05079876686087981, 'sharpe': -0.009714100321538808, 'max_drawdown': -0.24203464077199477, 'n_periods': 696, 'n_trades': 64}
+2026-07-05 23:07:36,242 | INFO     | app.models.trainer | Walk-forward summary: {'accuracy': {'mean': 0.5153515064562411, 'std': 0.021442228628142775}, 'baseline_acc': {'mean': 0.5208034433285509, 'std': 0.024364912155355842}, 'edge': {'mean': -0.005451936872309904, 'std': 0.030250490000444104}, 'f1_macro': {'mean': 0.46950702292951385, 'std': 0.06605732013028234}, 'strategy_return': {'mean': 1.5565439866047492, 'std': 1.6568369655062753}, 'buy_hold_return': {'mean': 1.9218702104690486, 'std': 2.225454558260395}, 'sharpe': {'mean': 1.068877163463341, 'std': 0.6458621234487892}}

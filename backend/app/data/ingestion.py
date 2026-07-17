@@ -1,11 +1,14 @@
 """Market data ingestion.
 
-Fetches OHLCV candles from the exchange and upserts them into the `candles`
-table. The exchange client is stubbed for now — wire up Kraken (or `ccxt`)
-in `_fetch_ohlcv`.
+Fetches OHLCV candles from CryptoCompare and upserts them into the `candles`
+table. CryptoCompare is used for historical backfill (long daily history);
+live/recurring fetches will later come from Kraken (the trading venue).
 """
 from __future__ import annotations
 
+import json
+import urllib.parse
+import urllib.request
 from datetime import datetime, timezone
 
 import pandas as pd
@@ -18,16 +21,73 @@ from app.db.session import SessionLocal
 
 logger = get_logger(__name__)
 
+_CC_BASE = "https://min-api.cryptocompare.com/data/v2"
+# CryptoCompare timeframe -> histo endpoint.
+_HISTO_ENDPOINTS = {"1d": "histoday", "1h": "histohour", "1m": "histominute"}
+
+
+def _parse_symbol(symbol: str) -> tuple[str, str]:
+    """Split e.g. 'BTC/USD' into ('BTC', 'USD'). Defaults quote to USD."""
+    base, _, quote = symbol.partition("/")
+    return base.upper(), (quote or "USD").upper()
+
+
+def _http_get_json(url: str) -> dict:
+    req = urllib.request.Request(url, headers={"User-Agent": "CryptoSenseAI/0.1"})
+    with urllib.request.urlopen(req, timeout=30) as resp:  # noqa: S310 (trusted host)
+        return json.loads(resp.read().decode("utf-8"))
+
 
 def _fetch_ohlcv(symbol: str, timeframe: str, since: datetime | None) -> pd.DataFrame:
-    """Fetch candles from the exchange.
+    """Fetch candles from CryptoCompare.
 
-    Returns a DataFrame with columns: ts, open, high, low, close, volume.
+    Returns a DataFrame with columns: ts, open, high, low, close, volume
+    (volume is base-asset volume, e.g. BTC), sorted ascending by ts.
 
-    TODO: implement against Kraken's public OHLC endpoint (or `ccxt`).
-    Public market data needs no API key; only trading does.
+    - `since` is None (live): fetch only the most recent candles.
+    - `since` is set (backfill): pull full history, then keep rows >= since.
     """
-    raise NotImplementedError("Exchange client not wired up yet — see ingestion._fetch_ohlcv")
+    base, quote = _parse_symbol(symbol)
+    endpoint = _HISTO_ENDPOINTS.get(timeframe)
+    if endpoint is None:
+        raise ValueError(f"Unsupported timeframe for CryptoCompare: {timeframe!r}")
+
+    params: dict[str, str | int] = {"fsym": base, "tsym": quote}
+    if since is None:
+        params["limit"] = 30  # recent candles only
+    else:
+        params["allData"] = "true"  # full history; filtered by `since` below
+    if settings.cryptocompare_api_key:
+        params["api_key"] = settings.cryptocompare_api_key
+
+    url = f"{_CC_BASE}/{endpoint}?{urllib.parse.urlencode(params)}"
+    payload = _http_get_json(url)
+    if payload.get("Response") == "Error":
+        raise RuntimeError(f"CryptoCompare error: {payload.get('Message')}")
+
+    data = payload.get("Data", {}).get("Data", [])
+    since_ts = int(since.timestamp()) if since is not None else None
+
+    records = []
+    for d in data:
+        # CryptoCompare zero-fills candles before the asset existed — skip them.
+        if d["open"] == 0 and d["high"] == 0 and d["low"] == 0 and d["close"] == 0:
+            continue
+        if since_ts is not None and d["time"] < since_ts:
+            continue
+        records.append(
+            {
+                "ts": datetime.fromtimestamp(d["time"], tz=timezone.utc).replace(tzinfo=None),
+                "open": d["open"],
+                "high": d["high"],
+                "low": d["low"],
+                "close": d["close"],
+                "volume": d.get("volumefrom", 0.0),
+            }
+        )
+
+    df = pd.DataFrame(records, columns=["ts", "open", "high", "low", "close", "volume"])
+    return df.sort_values("ts").reset_index(drop=True)
 
 
 def upsert_candles(symbol: str, df: pd.DataFrame) -> int:

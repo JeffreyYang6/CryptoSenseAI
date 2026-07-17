@@ -56,6 +56,10 @@ class Settings(BaseModel):
     kraken_api_key: str = Field(default_factory=lambda: os.getenv("KRAKEN_API_KEY", ""))
     kraken_api_secret: str = Field(default_factory=lambda: os.getenv("KRAKEN_API_SECRET", ""))
 
+    # --- Data source (CryptoCompare) ---
+    # Public price/OHLCV endpoints. Used for historical backfill.
+    cryptocompare_api_key: str = Field(default_factory=lambda: os.getenv("CRYPTOCOMPARE_API_KEY", ""))
+
     # --- Trading ---
     # Master switch. When False the bot only logs intended trades (paper mode).
     live_trading: bool = Field(default_factory=lambda: os.getenv("LIVE_TRADING", "false").lower() == "true")

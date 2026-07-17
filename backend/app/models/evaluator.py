@@ -25,13 +25,17 @@ def backtest(signals: pd.Series, returns: pd.Series, fee: float = 0.0) -> dict[s
 
     - `signals`: BUY/SELL/HOLD aligned to each period.
     - `returns`: that period's realized return (e.g. next-day return).
-    - Strategy: hold the asset on BUY, stay flat otherwise; subtract `fee` on
-      each position change.
+    - Strategy (see docs/design.md): BUY enters (long), SELL exits (flat), and
+      HOLD keeps the current position. We start flat until the first BUY/SELL.
+      `fee` is subtracted on each position change.
 
     Returns summary stats (total/annualized return, Sharpe, max drawdown).
     """
     aligned = pd.DataFrame({"signal": signals, "ret": returns}).dropna()
-    position = (aligned["signal"] == "BUY").astype(int)
+    # Map decisions to a target position; HOLD -> NaN so it carries forward.
+    # ffill propagates the last BUY/SELL through HOLD periods; leading HOLDs
+    # (before any signal) fill to 0 = flat.
+    position = aligned["signal"].map({"BUY": 1.0, "SELL": 0.0}).ffill().fillna(0.0)
     changes = position.diff().abs().fillna(position.abs())
     strat_ret = position * aligned["ret"] - changes * fee
 

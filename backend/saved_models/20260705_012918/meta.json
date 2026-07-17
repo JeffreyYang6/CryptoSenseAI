@@ -1,0 +1,28 @@
+{
+  "version": "20260705_012918",
+  "feature_columns": [
+    "return_1d",
+    "return_7d",
+    "sma_7",
+    "sma_21",
+    "sma_ratio",
+    "volatility_7d",
+    "rsi_14",
+    "volume_change"
+  ],
+  "labels": [
+    "SELL",
+    "HOLD",
+    "BUY"
+  ],
+  "metrics": {
+    "accuracy": 0.31899641577060933,
+    "f1_macro": 0.2210936692193528,
+    "n": 837
+  },
+  "metadata": {
+    "n_train": 3345,
+    "n_test": 837,
+    "label_threshold": 0.01
+  }
+}

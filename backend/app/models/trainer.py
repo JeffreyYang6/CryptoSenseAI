@@ -6,16 +6,19 @@ avoid look-ahead leakage.
 """
 from __future__ import annotations
 
+import statistics
 from datetime import datetime, timezone
 
+import numpy as np
 import pandas as pd
 from sklearn.ensemble import GradientBoostingClassifier
+from sklearn.model_selection import TimeSeriesSplit
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
 from app.core.logging import get_logger
 from app.features.engineering import FEATURE_COLUMNS, build_features
-from app.features.labels import LABELS, make_labels
+from app.features.labels import LABELS, make_binary_labels, make_labels
 from app.features.validation import assert_chronological, clean_dataset
 from app.models import evaluator, registry
 from app.models.registry import ModelArtifact
@@ -77,3 +80,102 @@ def train(
     )
     registry.save(artifact, make_current=make_current)
     return artifact
+
+
+def walk_forward_validate(
+    candles: pd.DataFrame,
+    *,
+    label_threshold: float = 0.01,
+    n_splits: int = 5,
+    fee: float = 0.001,
+    binary: bool = False,
+    prob_threshold: float = 0.5,
+) -> dict:
+    """Time-series cross-validation (walk-forward) — a trustworthy skill estimate.
+
+    Uses expanding-window folds (`TimeSeriesSplit`): train on the past, test on
+    the next unseen chunk, roll forward. For each fold we report classification
+    accuracy vs. a naive "always predict the train-majority class" baseline
+    (the `edge`), plus an economic backtest vs. buy-and-hold. Models are trained
+    fresh per fold and never see future data.
+
+    - `binary=False`: 3-class BUY/SELL/HOLD target (dead-band = `label_threshold`).
+    - `binary=True`: UP/DOWN target; trades are derived from P(UP) via
+      `prob_threshold` — long when P(UP) >= prob_threshold, exit when
+      P(UP) <= 1 - prob_threshold, else HOLD (keep position). A threshold of 0.5
+      means no HOLD band; > 0.5 stays flat unless confident.
+
+    Does NOT save any model — this is evaluation only.
+    """
+    assert_chronological(candles)
+
+    featured = build_features(candles)
+    featured["label"] = make_binary_labels(featured) if binary else make_labels(featured, threshold=label_threshold)
+    featured = clean_dataset(featured).dropna(subset=["label"])
+    if featured.empty:
+        raise ValueError("No rows left after feature engineering / labeling")
+
+    X = featured[FEATURE_COLUMNS]
+    y = featured["label"]
+    next_return = featured["close"].shift(-1) / featured["close"] - 1.0
+
+    folds: list[dict] = []
+    for i, (train_idx, test_idx) in enumerate(TimeSeriesSplit(n_splits=n_splits).split(X), start=1):
+        X_tr, X_te = X.iloc[train_idx], X.iloc[test_idx]
+        y_tr, y_te = y.iloc[train_idx], y.iloc[test_idx]
+
+        pipeline = _build_pipeline()
+        pipeline.fit(X_tr, y_tr)
+
+        cls_metrics = evaluator.classification_metrics(pipeline, X_te, y_te)
+        majority = y_tr.value_counts().idxmax()
+        baseline_acc = float((y_te == majority).mean())
+
+        # `raw_pred` = the model's class prediction (for collapse detection);
+        # `signals` = BUY/SELL/HOLD decisions fed to the backtest.
+        raw_pred = pd.Series(pipeline.predict(X_te), index=X_te.index)
+        if binary:
+            p_up = pipeline.predict_proba(X_te)[:, list(pipeline.classes_).index("UP")]
+            signals = pd.Series(
+                np.where(
+                    p_up >= prob_threshold,
+                    "BUY",
+                    np.where(p_up <= 1.0 - prob_threshold, "SELL", "HOLD"),
+                ),
+                index=X_te.index,
+            )
+        else:
+            signals = raw_pred
+
+        bt = evaluator.backtest(signals, next_return.iloc[test_idx], fee=fee)
+        te_close = featured["close"].iloc[test_idx]
+        buy_hold = float(te_close.iloc[-1] / te_close.iloc[0] - 1.0) if len(te_close) > 1 else 0.0
+        top_pred_frac = float(raw_pred.value_counts(normalize=True).max())
+
+        folds.append(
+            {
+                "fold": i,
+                "n_train": len(train_idx),
+                "n_test": len(test_idx),
+                "accuracy": cls_metrics["accuracy"],
+                "baseline_acc": baseline_acc,
+                "edge": cls_metrics["accuracy"] - baseline_acc,
+                "f1_macro": cls_metrics["f1_macro"],
+                "strategy_return": bt["total_return"],
+                "buy_hold_return": buy_hold,
+                "sharpe": bt["sharpe"],
+                "n_trades": bt["n_trades"],
+                "top_pred_frac": top_pred_frac,
+            }
+        )
+
+    def _agg(key: str) -> dict[str, float]:
+        vals = [f[key] for f in folds]
+        return {"mean": statistics.fmean(vals), "std": statistics.pstdev(vals)}
+
+    summary = {
+        k: _agg(k)
+        for k in ("accuracy", "baseline_acc", "edge", "f1_macro", "strategy_return", "buy_hold_return", "sharpe")
+    }
+    logger.info("Walk-forward summary: %s", summary)
+    return {"folds": folds, "summary": summary}
