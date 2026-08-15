@@ -30,6 +30,7 @@ def main() -> None:
         "--prob-threshold", type=float, default=0.5,
         help="binary only: go long when P(UP) >= this (>0.5 adds a HOLD band)",
     )
+    parser.add_argument("--horizon", type=int, default=1, help="predict N days ahead instead of next-day")
     args = parser.parse_args()
 
     with SessionLocal() as db:
@@ -44,10 +45,14 @@ def main() -> None:
         fee=args.fee,
         binary=args.binary,
         prob_threshold=args.prob_threshold,
+        horizon=args.horizon,
     )
 
     mode = f"binary UP/DOWN, P(UP)>={args.prob_threshold}" if args.binary else "3-class BUY/SELL/HOLD"
-    print(f"\nWalk-forward validation: {args.symbol}  ({args.splits} folds, fee={args.fee:.3%}, {mode})")
+    print(
+        f"\nWalk-forward validation: {args.symbol}  "
+        f"({args.splits} folds, fee={args.fee:.3%}, horizon={args.horizon}d, {mode})"
+    )
     print("-" * 92)
     print(
         f"{'fold':>4} {'n_train':>8} {'n_test':>7} {'acc':>7} {'base':>7} {'edge':>8} "

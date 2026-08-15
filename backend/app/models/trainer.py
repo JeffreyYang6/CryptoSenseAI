@@ -115,6 +115,7 @@ def walk_forward_validate(
     fee: float = 0.001,
     binary: bool = False,
     prob_threshold: float = 0.5,
+    horizon: int = 1,
 ) -> dict:
     """Time-series cross-validation (walk-forward) — a trustworthy skill estimate.
 
@@ -129,20 +130,31 @@ def walk_forward_validate(
       `prob_threshold` — long when P(UP) >= prob_threshold, exit when
       P(UP) <= 1 - prob_threshold, else HOLD (keep position). A threshold of 0.5
       means no HOLD band; > 0.5 stays flat unless confident.
+    - `horizon`: predict `horizon` days ahead instead of next-day (default 1).
+      horizon > 1 makes adjacent rows' labels overlap (autocorrelated targets)
+      — expected for a coarser-horizon test, not a bug. The backtest's
+      per-row return is also `horizon`-day-ahead to match, so `strategy_return`
+      here is NOT a realistic "trade every day" backtest at horizon > 1 (it's
+      overlapping, non-compounding windows) — use it only to compare
+      classification edge across horizons, not as a return estimate.
 
     Does NOT save any model — this is evaluation only.
     """
     assert_chronological(candles)
 
     featured = build_features(candles)
-    featured["label"] = make_binary_labels(featured) if binary else make_labels(featured, threshold=label_threshold)
+    featured["label"] = (
+        make_binary_labels(featured, horizon=horizon)
+        if binary
+        else make_labels(featured, threshold=label_threshold, horizon=horizon)
+    )
     featured = clean_dataset(featured).dropna(subset=["label"])
     if featured.empty:
         raise ValueError("No rows left after feature engineering / labeling")
 
     X = featured[FEATURE_COLUMNS]
     y = featured["label"]
-    next_return = featured["close"].shift(-1) / featured["close"] - 1.0
+    next_return = featured["close"].shift(-horizon) / featured["close"] - 1.0
 
     folds: list[dict] = []
     for i, (train_idx, test_idx) in enumerate(TimeSeriesSplit(n_splits=n_splits).split(X), start=1):

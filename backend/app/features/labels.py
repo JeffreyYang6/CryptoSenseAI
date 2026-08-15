@@ -10,17 +10,20 @@ import pandas as pd
 LABELS = ("SELL", "HOLD", "BUY")
 
 
-def make_labels(df: pd.DataFrame, threshold: float = 0.01) -> pd.Series:
-    """Label each row by the *next* day's return.
+def make_labels(df: pd.DataFrame, threshold: float = 0.01, horizon: int = 1) -> pd.Series:
+    """Label each row by the return `horizon` days ahead (default: next day).
 
     - return >  threshold  -> BUY
     - return < -threshold  -> SELL
     - otherwise            -> HOLD
 
-    The last row gets NaN (no future return known) and should be dropped before
-    training.
+    The last `horizon` rows get NaN (no future return known) and should be
+    dropped before training. Note: horizon > 1 makes adjacent rows' labels
+    overlap (day t and day t+1 both look at day t+horizon-ish), which
+    autocorrelates errors across rows — a known caveat for horizon > 1, not a
+    bug.
     """
-    next_return = df["close"].shift(-1) / df["close"] - 1.0
+    next_return = df["close"].shift(-horizon) / df["close"] - 1.0
 
     label = pd.Series("HOLD", index=df.index, dtype="object")
     label[next_return > threshold] = "BUY"
@@ -32,8 +35,8 @@ def make_labels(df: pd.DataFrame, threshold: float = 0.01) -> pd.Series:
 BINARY_LABELS = ("DOWN", "UP")
 
 
-def make_binary_labels(df: pd.DataFrame) -> pd.Series:
-    """Label each row by the sign of the *next* day's return.
+def make_binary_labels(df: pd.DataFrame, horizon: int = 1) -> pd.Series:
+    """Label each row by the sign of the return `horizon` days ahead.
 
     - return > 0 -> UP
     - otherwise  -> DOWN
@@ -41,9 +44,10 @@ def make_binary_labels(df: pd.DataFrame) -> pd.Series:
     A simpler, more balanced target than BUY/SELL/HOLD (no fuzzy dead-band), so
     the model has one clean decision boundary. The "don't trade when unsure"
     behavior is recovered downstream via a probability threshold rather than a
-    third class. The last row gets NaN (no future return) — drop before training.
+    third class. The last `horizon` rows get NaN (no future return) — drop
+    before training.
     """
-    next_return = df["close"].shift(-1) / df["close"] - 1.0
+    next_return = df["close"].shift(-horizon) / df["close"] - 1.0
 
     label = pd.Series("DOWN", index=df.index, dtype="object")
     label[next_return > 0] = "UP"
