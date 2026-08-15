@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 
 from app.api.routes.candles import load_candles
+from app.api.routes.sentiment import load_sentiment
 from app.core.config import settings
 from app.core.logging import get_logger
 from app.db.session import SessionLocal
@@ -31,15 +32,21 @@ def main() -> None:
         help="binary only: go long when P(UP) >= this (>0.5 adds a HOLD band)",
     )
     parser.add_argument("--horizon", type=int, default=1, help="predict N days ahead instead of next-day")
+    parser.add_argument(
+        "--no-sentiment", action="store_true",
+        help="evaluate without the sentiment feature (price-only baseline, for A/B comparison)",
+    )
     args = parser.parse_args()
 
     with SessionLocal() as db:
         candles = load_candles(db, args.symbol)
+        sentiment = None if args.no_sentiment else load_sentiment(db, args.symbol)
     if candles.empty:
         raise SystemExit(f"No candles stored for {args.symbol} — run backfill first")
 
     result = walk_forward_validate(
         candles,
+        sentiment=sentiment,
         label_threshold=args.threshold,
         n_splits=args.splits,
         fee=args.fee,
@@ -49,9 +56,10 @@ def main() -> None:
     )
 
     mode = f"binary UP/DOWN, P(UP)>={args.prob_threshold}" if args.binary else "3-class BUY/SELL/HOLD"
+    sentiment_note = "no sentiment" if args.no_sentiment else "with sentiment"
     print(
         f"\nWalk-forward validation: {args.symbol}  "
-        f"({args.splits} folds, fee={args.fee:.3%}, horizon={args.horizon}d, {mode})"
+        f"({args.splits} folds, fee={args.fee:.3%}, horizon={args.horizon}d, {mode}, {sentiment_note})"
     )
     print("-" * 92)
     print(

@@ -35,9 +35,12 @@ class Predictor:
             raise RuntimeError("No trained model available — run training first")
         return cls(artifact)
 
-    def predict(self, symbol: str, candles: pd.DataFrame) -> Signal:
-        """Predict a signal from a candles DataFrame (indexed by ts)."""
-        featured = clean_dataset(build_features(candles), self.artifact.feature_columns)
+    def predict(self, symbol: str, candles: pd.DataFrame, sentiment: pd.DataFrame | None = None) -> Signal:
+        """Predict a signal from a candles DataFrame (indexed by ts).
+
+        `sentiment`, if given, is passed straight through to `build_features`.
+        """
+        featured = clean_dataset(build_features(candles, sentiment), self.artifact.feature_columns)
         if featured.empty:
             raise ValueError("Not enough candles to compute features for prediction")
 

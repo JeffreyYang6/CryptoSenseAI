@@ -56,3 +56,27 @@ the same standard we've held the direction model to.
 
 **Decision (2026-08-05):** parked. Sentiment analysis (plan step 6) goes
 first; revisit this after.
+
+## Sentiment (plan step 6) — historical-depth limitation
+
+**Data source:** CryptoPanic API (`app/data/sentiment.py`), scored with a
+pretrained crypto-sentiment model (`ElKulako/cryptobert`), not an LLM or a
+lexicon.
+
+**Constraint discovered during implementation (2026-08-15):** CryptoPanic's
+posts API is a rolling *current* feed with no historical date-range query
+param — there is no way to backfill years of news the way `scripts/backfill.py`
+backfills candles from CryptoCompare. `scripts/backfill_sentiment.py --start
+2018-01-01` only retrieves whatever the live feed still exposes (realistically
+days-to-weeks), never the multi-year archive the price-only baseline was
+walk-forward validated across.
+
+**Decision:** build the full pipeline (ingestion, DB table, feature merge,
+training/inference wiring) now anyway and start the daily scheduler tick
+immediately — every day of delay collecting is unrecoverable, since there's
+no way to fill it in later. Any edge measurement from `scripts/evaluate.py`
+until enough live history accrues (weeks/months) is **provisional**: a
+short-window, single-regime sample, not a walk-forward-across-regimes result
+like the price-only baseline in `model-baseline-findings`. Re-run the
+`--no-sentiment` A/B comparison periodically as history builds up before
+treating any verdict — positive or negative — as conclusive.

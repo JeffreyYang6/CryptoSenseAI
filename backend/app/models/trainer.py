@@ -63,6 +63,7 @@ def _build_pipeline() -> Pipeline:
 def train(
     candles: pd.DataFrame,
     *,
+    sentiment: pd.DataFrame | None = None,
     label_threshold: float = 0.01,
     test_fraction: float = 0.2,
     version: str | None = None,
@@ -70,11 +71,14 @@ def train(
 ) -> ModelArtifact:
     """Train on a candles DataFrame (indexed by ts) and persist the result.
 
+    `sentiment`, if given, is passed straight through to `build_features` —
+    see its docstring for the expected shape.
+
     Returns the saved `ModelArtifact`.
     """
     assert_chronological(candles)
 
-    featured = build_features(candles)
+    featured = build_features(candles, sentiment)
     featured["label"] = make_labels(featured, threshold=label_threshold)
     featured = clean_dataset(featured).dropna(subset=["label"])
 
@@ -110,6 +114,7 @@ def train(
 def walk_forward_validate(
     candles: pd.DataFrame,
     *,
+    sentiment: pd.DataFrame | None = None,
     label_threshold: float = 0.01,
     n_splits: int = 5,
     fee: float = 0.001,
@@ -137,12 +142,14 @@ def walk_forward_validate(
       here is NOT a realistic "trade every day" backtest at horizon > 1 (it's
       overlapping, non-compounding windows) — use it only to compare
       classification edge across horizons, not as a return estimate.
+    - `sentiment`: passed straight through to `build_features`; pass `None`
+      (or omit) for a price-only baseline run to compare against.
 
     Does NOT save any model — this is evaluation only.
     """
     assert_chronological(candles)
 
-    featured = build_features(candles)
+    featured = build_features(candles, sentiment)
     featured["label"] = (
         make_binary_labels(featured, horizon=horizon)
         if binary

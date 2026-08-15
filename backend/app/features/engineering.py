@@ -34,6 +34,10 @@ FEATURE_COLUMNS: list[str] = [
     "bb_position_20",
     # Volume regime.
     "volume_sma_ratio",
+    # Sentiment (plan step 6) — see build_features' `sentiment` param.
+    "sentiment_score",
+    "sentiment_sample_size",
+    "has_news",
 ]
 
 
@@ -53,10 +57,12 @@ def _atr(high: pd.Series, low: pd.Series, close: pd.Series, period: int = 14) ->
     return true_range.rolling(period).mean()
 
 
-def build_features(df: pd.DataFrame) -> pd.DataFrame:
-    """Compute features from OHLCV.
+def build_features(df: pd.DataFrame, sentiment: pd.DataFrame | None = None) -> pd.DataFrame:
+    """Compute features from OHLCV, optionally merging in daily sentiment.
 
     Expects columns: open, high, low, close, volume (indexed/sorted by ts).
+    `sentiment`, if given, is a ts-indexed DataFrame with columns
+    [score, sample_size] (see `app/api/routes/sentiment.py::load_sentiment`).
     Returns the input frame with `FEATURE_COLUMNS` added. Rows with NaNs from
     rolling windows are dropped by the caller (or via `validation`).
     """
@@ -96,5 +102,29 @@ def build_features(df: pd.DataFrame) -> pd.DataFrame:
 
     # Volume regime.
     out["volume_sma_ratio"] = out["volume"] / out["volume"].rolling(21).mean()
+
+    # Sentiment. Asof-merge (not a plain join, which would break on any
+    # sub-day clock drift between candle/sentiment ts) with a tight 1-day
+    # tolerance (not unbounded, which would silently carry a stale score
+    # forward across multi-day news gaps and inflate apparent predictiveness
+    # for the wrong reason). Rows outside the window get NaN.
+    if sentiment is not None and not sentiment.empty:
+        out = pd.merge_asof(
+            out.reset_index(names="ts"),
+            sentiment.reset_index(names="ts")[["ts", "score", "sample_size"]].sort_values("ts"),
+            on="ts",
+            direction="backward",
+            tolerance=pd.Timedelta(days=1),
+        ).set_index("ts")
+    else:
+        out["score"] = np.nan
+        out["sample_size"] = np.nan
+
+    # `has_news` distinguishes "confirmed neutral sentiment" from "no news
+    # that day" — both would otherwise collapse to the same 0.0 fill below.
+    out["has_news"] = out["sample_size"].notna().astype(int)
+    out["sentiment_score"] = out["score"].fillna(0.0)
+    out["sentiment_sample_size"] = out["sample_size"].fillna(0)
+    out = out.drop(columns=["score", "sample_size"])
 
     return out

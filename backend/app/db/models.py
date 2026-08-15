@@ -28,6 +28,17 @@ class Candle(Base):
     volume: Mapped[float] = mapped_column(Float, nullable=False)
 
 
+class Sentiment(Base):
+    """Aggregated daily sentiment score for a symbol, from news/social text."""
+
+    __tablename__ = "sentiment"
+
+    symbol: Mapped[str] = mapped_column(String(20), primary_key=True)
+    ts: Mapped[datetime] = mapped_column(primary_key=True)  # UTC day bucket
+    score: Mapped[float] = mapped_column(Float, nullable=False)  # mean daily score, -1..+1
+    sample_size: Mapped[int] = mapped_column(Integer, nullable=False)  # posts aggregated that day
+
+
 class Prediction(Base):
     """A model's signal for a symbol at a point in time."""
 

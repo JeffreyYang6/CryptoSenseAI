@@ -60,6 +60,16 @@ class Settings(BaseModel):
     # Public price/OHLCV endpoints. Used for historical backfill.
     cryptocompare_api_key: str = Field(default_factory=lambda: os.getenv("CRYPTOCOMPARE_API_KEY", ""))
 
+    # --- Sentiment (CryptoPanic + pretrained scorer) ---
+    # News feed is a rolling current feed only — no historical date-range query,
+    # so backfill depth is limited to whatever the live feed still exposes.
+    cryptopanic_api_key: str = Field(default_factory=lambda: os.getenv("CRYPTOPANIC_API_KEY", ""))
+    # HF model id; swappable without a code change (e.g. to kk08/CryptoBERT or
+    # ProsusAI/finbert) if this one underperforms in validation.
+    sentiment_model_name: str = Field(
+        default_factory=lambda: os.getenv("SENTIMENT_MODEL_NAME", "ElKulako/cryptobert")
+    )
+
     # --- Trading ---
     # Master switch. When False the bot only logs intended trades (paper mode).
     live_trading: bool = Field(default_factory=lambda: os.getenv("LIVE_TRADING", "false").lower() == "true")

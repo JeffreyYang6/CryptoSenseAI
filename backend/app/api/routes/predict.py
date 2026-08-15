@@ -6,6 +6,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.api.routes.candles import load_candles
+from app.api.routes.sentiment import load_sentiment
 from app.core.config import settings
 from app.db.session import get_db
 from app.models.predictor import Predictor
@@ -31,10 +32,14 @@ def predict(
     df = load_candles(db, symbol, limit=200)
     if df.empty:
         raise HTTPException(status_code=404, detail=f"No candles stored for {symbol}")
+    # Latest *stored* sentiment, not a live fetch — a live HTTP + model-scoring
+    # call on every prediction request would add real latency and a new
+    # failure mode. The scheduler tick keeps recent rows fresh instead.
+    sentiment = load_sentiment(db, symbol, limit=200)
 
     try:
         predictor = Predictor.from_registry(model_version)
-        signal = predictor.predict(symbol, df)
+        signal = predictor.predict(symbol, df, sentiment=sentiment)
     except (RuntimeError, ValueError) as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 

@@ -27,6 +27,14 @@ def _run_pipeline() -> None:
     """One scheduled tick: ingest -> predict -> (paper/live) execute."""
     logger.info("Scheduler tick: running daily pipeline for %s", settings.base_symbol)
     # TODO: from app.data.ingestion import ingest_latest; ingest_latest(...)
+
+    from app.data.sentiment import ingest_latest as ingest_latest_sentiment
+
+    try:
+        ingest_latest_sentiment(settings.base_symbol)
+    except Exception:  # pragma: no cover - don't let sentiment failures kill the tick
+        logger.exception("Sentiment ingestion failed; continuing")
+
     # TODO: from app.models.predictor import Predictor; signal = predictor.predict_latest()
     # TODO: route signal to executor (paper if not settings.live_trading)
 

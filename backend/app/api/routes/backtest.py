@@ -7,6 +7,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.api.routes.candles import load_candles
+from app.api.routes.sentiment import load_sentiment
 from app.core.config import settings
 from app.db.session import get_db
 from app.features.engineering import build_features
@@ -35,13 +36,17 @@ def run_backtest(
     df = load_candles(db, symbol)
     if df.empty:
         raise HTTPException(status_code=404, detail=f"No candles stored for {symbol}")
+    # Full stored history, matching what training saw — leaving this out would
+    # silently neutral-fill sentiment for every row with no error, a quiet
+    # train/serve skew rather than a loud one.
+    sentiment = load_sentiment(db, symbol)
 
     try:
         predictor = Predictor.from_registry(model_version)
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
-    featured = clean_dataset(build_features(df), predictor.artifact.feature_columns)
+    featured = clean_dataset(build_features(df, sentiment), predictor.artifact.feature_columns)
     if featured.empty:
         raise HTTPException(status_code=422, detail="Not enough data to backtest")
 
