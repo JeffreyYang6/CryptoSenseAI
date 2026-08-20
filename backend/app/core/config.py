@@ -67,6 +67,12 @@ class Settings(BaseModel):
     sentiment_model_name: str = Field(
         default_factory=lambda: os.getenv("SENTIMENT_MODEL_NAME", "ElKulako/cryptobert")
     )
+    # How far back the scheduler's daily backward-crawl job should eventually
+    # reach (see app/core/scheduler.py). Default matches the earliest stored
+    # candle so sentiment history can eventually cover the full backtest range.
+    sentiment_backfill_start: str = Field(
+        default_factory=lambda: os.getenv("SENTIMENT_BACKFILL_START", "2015-01-01")
+    )
 
     # --- Trading ---
     # Master switch. When False the bot only logs intended trades (paper mode).

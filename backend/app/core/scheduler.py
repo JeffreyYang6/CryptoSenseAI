@@ -39,6 +39,27 @@ def _run_pipeline() -> None:
     # TODO: route signal to executor (paper if not settings.live_trading)
 
 
+def _crawl_sentiment_backward() -> None:
+    """Chip away at historical sentiment coverage, a bit further back each day.
+
+    CryptoCompare's news endpoint free tier hard rate-limits at roughly
+    ~100-110 calls (confirmed live: Response "Error", "You are over your
+    rate limit please upgrade your account!"). `backfill` resumes from the
+    oldest date already stored and stops gracefully once it hits that wall,
+    so calling this once a day slowly builds real historical coverage
+    without any manual re-running — see docs/future-directions.md.
+    """
+    from datetime import datetime, timezone
+
+    from app.data.sentiment import backfill
+
+    target = datetime.fromisoformat(settings.sentiment_backfill_start).replace(tzinfo=timezone.utc)
+    try:
+        backfill(settings.base_symbol, start=target, max_pages=500)
+    except Exception:  # pragma: no cover - don't let this fail the scheduler
+        logger.exception("Sentiment backward crawl failed; continuing")
+
+
 def start_scheduler() -> None:
     """Start the background scheduler. Call from the FastAPI lifespan startup."""
     global _scheduler
@@ -64,9 +85,20 @@ def start_scheduler() -> None:
         id="daily_pipeline",
         replace_existing=True,
     )
+    # Separate, slightly offset job: crawls sentiment history backward one
+    # rate-limit's worth per day. Kept separate from daily_pipeline so its
+    # (heavier, CPU-bound) model loading doesn't bunch up with the main tick.
+    scheduler.add_job(
+        _crawl_sentiment_backward,
+        CronTrigger(hour=0, minute=15),
+        id="sentiment_backfill_crawl",
+        replace_existing=True,
+    )
     scheduler.start()
     _scheduler = scheduler
-    logger.info("Scheduler started (daily_pipeline @ 00:05 UTC)")
+    logger.info(
+        "Scheduler started (daily_pipeline @ 00:05 UTC, sentiment_backfill_crawl @ 00:15 UTC)"
+    )
 
 
 def stop_scheduler() -> None:

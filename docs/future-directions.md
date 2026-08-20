@@ -82,3 +82,21 @@ the same way the price-only baseline in `model-baseline-findings` was.
 Caveat: a full multi-year backfill is a lot of requests plus CPU-bound
 scoring (one HF model call per headline) — expect it to take a while, and
 prefer widening `--start` incrementally over pulling everything in one run.
+
+**Real rate limit discovered running the first live backfill (2026-08-20):**
+this endpoint hard-limits at roughly ~100-110 calls (`Response: "Error"`,
+`Type: 99`, "You are over your rate limit please upgrade your account!") —
+not just the soft/informational `HasWarning` flag it shows earlier. One
+backfill run crawled back only ~1 month (2026-07-22) before hitting it.
+Considered (and rejected) creating multiple accounts to route around this —
+against ToS and risks the real key getting banned too. Fixed `backfill()` to
+(a) distinguish a real rate-limit error from "reached the end of the
+archive" (previously conflated — it silently stopped early, thinking it was
+done) and (b) resume from the oldest date already stored instead of
+re-walking from "now" every run. Added a second daily scheduler job
+(`sentiment_backfill_crawl`, 00:15 UTC, alongside the existing
+`daily_pipeline`) that calls `backfill` toward `SENTIMENT_BACKFILL_START`
+(default `2015-01-01`, matching the earliest stored candle) — each day it
+pushes a little further back and stops gracefully when rate-limited, so full
+historical coverage builds up on its own over some weeks without manual
+re-running.
