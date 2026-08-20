@@ -57,26 +57,28 @@ the same standard we've held the direction model to.
 **Decision (2026-08-05):** parked. Sentiment analysis (plan step 6) goes
 first; revisit this after.
 
-## Sentiment (plan step 6) — historical-depth limitation
+## Sentiment (plan step 6) — data source history
 
-**Data source:** CryptoPanic API (`app/data/sentiment.py`), scored with a
-pretrained crypto-sentiment model (`ElKulako/cryptobert`), not an LLM or a
-lexicon.
+**Data source:** CryptoCompare News API (`app/data/sentiment.py`), scored
+with a pretrained crypto-sentiment model (`ElKulako/cryptobert`), not an LLM
+or a lexicon.
 
-**Constraint discovered during implementation (2026-08-15):** CryptoPanic's
-posts API is a rolling *current* feed with no historical date-range query
-param — there is no way to backfill years of news the way `scripts/backfill.py`
-backfills candles from CryptoCompare. `scripts/backfill_sentiment.py --start
-2018-01-01` only retrieves whatever the live feed still exposes (realistically
-days-to-weeks), never the multi-year archive the price-only baseline was
-walk-forward validated across.
+**First attempt (2026-08-15): CryptoPanic — abandoned.** CryptoPanic's posts
+API turned out to be a rolling *current* feed with no historical date-range
+query param, even on paid tiers — no way to backfill years of news the way
+`scripts/backfill.py` backfills candles. Built the full pipeline against it
+anyway (ingestion, DB table, feature merge, training/inference wiring) on the
+theory that every day of delayed live collection would be unrecoverable.
 
-**Decision:** build the full pipeline (ingestion, DB table, feature merge,
-training/inference wiring) now anyway and start the daily scheduler tick
-immediately — every day of delay collecting is unrecoverable, since there's
-no way to fill it in later. Any edge measurement from `scripts/evaluate.py`
-until enough live history accrues (weeks/months) is **provisional**: a
-short-window, single-regime sample, not a walk-forward-across-regimes result
-like the price-only baseline in `model-baseline-findings`. Re-run the
-`--no-sentiment` A/B comparison periodically as history builds up before
-treating any verdict — positive or negative — as conclusive.
+**Switched to CryptoCompare News (2026-08-20).** Same provider/key already
+used for OHLCV (`CRYPTOCOMPARE_API_KEY`, no separate signup) — and it has a
+real historical archive: verified live via its `lTs` ("less than timestamp")
+backward-pagination param reaching genuine 2013-era articles, comfortably
+covering the full candle history. This removes the provisional-verdict
+caveat that applied under CryptoPanic — `scripts/backfill_sentiment.py` can
+now build real historical coverage, so `scripts/evaluate.py`'s
+`--no-sentiment` A/B comparison can be walk-forward validated across regimes
+the same way the price-only baseline in `model-baseline-findings` was.
+Caveat: a full multi-year backfill is a lot of requests plus CPU-bound
+scoring (one HF model call per headline) — expect it to take a while, and
+prefer widening `--start` incrementally over pulling everything in one run.

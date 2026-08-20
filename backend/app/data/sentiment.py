@@ -1,17 +1,19 @@
 """Sentiment analysis (plan step 6).
 
-Fetches recent BTC news from CryptoPanic, scores each headline with a
-pretrained crypto-sentiment model, aggregates to one score/day, and upserts
-into the `sentiment` table. Mirrors `app/data/ingestion.py`'s shape (same
-urllib-based HTTP, same on_conflict_do_nothing upsert idiom).
+Fetches BTC news from CryptoCompare's News API (same provider/key already
+used for OHLCV in `app/data/ingestion.py` — no separate signup), scores each
+headline with a pretrained crypto-sentiment model, aggregates to one
+score/day, and upserts into the `sentiment` table. Mirrors `ingestion.py`'s
+shape (same urllib-based HTTP, same on_conflict_do_nothing upsert idiom).
 
-Known limitation: CryptoPanic's posts API is a rolling *current* feed with no
-historical date-range query param. `backfill(start=...)` can only retrieve
-whatever the live feed still exposes (realistically days-to-weeks), never a
-multi-year archive — see docs/future-directions.md. Every day of delay
-starting `ingest_latest()` on the scheduler is unrecoverable, so live
-collection should start as soon as this ships even though a proper
-walk-forward backtest has to wait for history to accrue.
+Originally built against CryptoPanic, whose posts API turned out to be a
+rolling current-feed only (no historical query, paid tiers included) — see
+the 2026-08-20 update in docs/future-directions.md. Switched to CryptoCompare
+News, which has a real historical archive: verified live via its `lTs`
+("less than timestamp") backward-pagination param reaching real 2013-era
+articles, comfortably covering the full candle history. A full-history
+backfill is still a lot of requests plus CPU-bound scoring — see `backfill`'s
+docstring.
 """
 from __future__ import annotations
 
@@ -32,7 +34,7 @@ from app.db.session import SessionLocal
 
 logger = get_logger(__name__)
 
-_CP_BASE = "https://cryptopanic.com/api/v1/posts/"
+_CC_NEWS_URL = "https://min-api.cryptocompare.com/data/v2/news/"
 
 _pipeline = None  # lazy-built HF text-classification pipeline (see _get_pipeline)
 
@@ -50,8 +52,8 @@ def _parse_symbol(symbol: str) -> tuple[str, str]:
     return base.upper(), (quote or "USD").upper()
 
 
-def _parse_dt(value: str) -> datetime:
-    return datetime.fromisoformat(value.replace("Z", "+00:00"))
+def _article_dt(article: dict) -> datetime:
+    return datetime.fromtimestamp(article["published_on"], tz=timezone.utc)
 
 
 def _http_get_json(url: str) -> dict:
@@ -60,25 +62,23 @@ def _http_get_json(url: str) -> dict:
         return json.loads(resp.read().decode("utf-8"))
 
 
-def _fetch_posts(symbol: str, max_pages: int = 10) -> list[dict]:
-    """Fetch the current CryptoPanic feed for `symbol`'s base currency.
+def _fetch_articles(symbol: str, lts: int | None = None) -> list[dict]:
+    """Fetch one page (~50 articles) of CryptoCompare news for `symbol`.
 
-    No historical date-range query exists on this API — this always returns
-    whatever the live/recent feed currently exposes, paginated via the
-    response's `next` cursor and capped at `max_pages` to bound each call.
+    `lts` ("less than timestamp", CryptoCompare's own param name) pages
+    backward in time: omit for the most recent page, or pass the oldest
+    `published_on` seen so far minus 1 to get the next-older page.
     """
     base, _ = _parse_symbol(symbol)
-    params = {"auth_token": settings.cryptopanic_api_key, "currencies": base, "public": "true"}
-    url = f"{_CP_BASE}?{urllib.parse.urlencode(params)}"
+    params = {"categories": base, "lang": "EN", "api_key": settings.cryptocompare_api_key}
+    if lts is not None:
+        params["lTs"] = lts
+    url = f"{_CC_NEWS_URL}?{urllib.parse.urlencode(params)}"
 
-    posts: list[dict] = []
-    page = 0
-    while url and page < max_pages:
-        payload = _http_get_json(url)
-        posts.extend(payload.get("results", []))
-        url = payload.get("next")
-        page += 1
-    return posts
+    payload = _http_get_json(url)
+    if payload.get("Type") != 100:
+        raise RuntimeError(f"CryptoCompare news error: {payload.get('Message')}")
+    return payload.get("Data", [])
 
 
 def _get_pipeline():
@@ -96,16 +96,16 @@ def _get_pipeline():
     return _pipeline
 
 
-def _score_posts(posts: list[dict]) -> pd.DataFrame:
-    """Score each post's title. Returns one row per post: columns [ts, score].
+def _score_articles(articles: list[dict]) -> pd.DataFrame:
+    """Score each article's title. Returns one row/article: columns [ts, score].
 
     `score` = P(bullish) - P(bearish), keeping more information than just the
-    argmax label (a genuinely mixed/neutral post nets close to 0 either way).
+    argmax label (a genuinely mixed/neutral article nets close to 0 either way).
     """
-    if not posts:
+    if not articles:
         return pd.DataFrame(columns=["ts", "score"])
 
-    titles = [p.get("title", "") for p in posts]
+    titles = [a.get("title", "") for a in articles]
     classifier = _get_pipeline()
     results = classifier(titles, truncation=True)
 
@@ -116,7 +116,7 @@ def _score_posts(posts: list[dict]) -> pd.DataFrame:
         bearish = by_label.get("bearish", by_label.get("negative", 0.0))
         scores.append(bullish - bearish)
 
-    ts = [_parse_dt(p["published_at"]) for p in posts]
+    ts = [_article_dt(a) for a in articles]
     return pd.DataFrame({"ts": ts, "score": scores})
 
 
@@ -161,37 +161,51 @@ def ingest_latest(symbol: str | None = None) -> int:
     """Fetch, score, and store today's sentiment for `symbol` (scheduler tick)."""
     symbol = symbol or settings.base_symbol
     logger.info("Ingesting latest sentiment for %s", symbol)
-    posts = _fetch_posts(symbol)
-    daily = _aggregate_daily(_score_posts(posts))
+    articles = _fetch_articles(symbol)
+    daily = _aggregate_daily(_score_articles(articles))
     return upsert_sentiment(symbol, daily)
 
 
-def backfill(symbol: str, start: datetime) -> int:
+def backfill(symbol: str, start: datetime, max_pages: int = 2000) -> int:
     """Backfill sentiment from `start` to now.
 
-    CryptoPanic's posts API is a rolling current feed with no historical
-    date-range query — this can only retrieve whatever the live feed still
-    exposes, realistically days-to-weeks, never years. Logs a warning when the
-    earliest post actually retrieved postdates `start` (the common case) —
-    a known API limitation, not a bug.
+    Pages backward via CryptoCompare's `lTs` param (~50 articles/page),
+    scoring and upserting *incrementally per page* so partial progress
+    survives an interruption or rate limit rather than being lost. A
+    full multi-year backfill is a lot of requests plus CPU-bound scoring —
+    expect this to take a while; consider a narrower `--start` first and
+    widening it later rather than pulling everything in one run.
     """
     start = start if start.tzinfo else start.replace(tzinfo=timezone.utc)
+    start_ts = int(start.timestamp())
     logger.info("Backfilling sentiment for %s from %s", symbol, start.isoformat())
 
-    posts = _fetch_posts(symbol)
-    if posts:
-        earliest = min(_parse_dt(p["published_at"]) for p in posts)
-        if earliest > start:
-            logger.warning(
-                "CryptoPanic's feed only reaches back to %s; requested start %s "
-                "is older than what the live feed can retrieve (no historical "
-                "archive endpoint exists) — backfilling from %s instead.",
-                earliest.isoformat(), start.isoformat(), earliest.isoformat(),
-            )
-    posts = [p for p in posts if _parse_dt(p["published_at"]) >= start]
+    total = 0
+    lts: int | None = None
+    floor_ts: int | None = None
+    page = 0
+    for page in range(max_pages):
+        articles = _fetch_articles(symbol, lts=lts)
+        if not articles:
+            logger.info("No more articles returned; stopping at page %d", page)
+            break
 
-    daily = _aggregate_daily(_score_posts(posts))
-    return upsert_sentiment(symbol, daily)
+        oldest_ts = articles[-1]["published_on"]
+        if floor_ts is not None and oldest_ts >= floor_ts:
+            logger.warning("Pagination stalled (oldest ts didn't advance); stopping at page %d", page)
+            break
+        floor_ts = oldest_ts
+
+        daily = _aggregate_daily(_score_articles(articles))
+        total += upsert_sentiment(symbol, daily)
+
+        if oldest_ts <= start_ts:
+            logger.info("Reached requested start date at page %d", page)
+            break
+        lts = oldest_ts - 1
+
+    logger.info("Sentiment backfill for %s: %d rows upserted across %d page(s)", symbol, total, page + 1)
+    return total
 
 
 def fetch_sentiment(symbol: str) -> SentimentScore:
