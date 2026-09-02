@@ -180,3 +180,179 @@ HINT:  The extension must first be installed on the system where PostgreSQL is r
 2026-08-15 17:24:25,154 | INFO     | app.features.validation | Dropped 49/400 rows with missing/inf features
 2026-08-15 17:24:25,168 | INFO     | app.models.predictor | Prediction for BTC/USD: HOLD (p=0.451)
 2026-08-15 17:24:25,252 | INFO     | app.features.validation | Dropped 60/60 rows with missing/inf features
+2026-08-19 23:41:50,496 | INFO     | app.features.validation | Dropped 49/400 rows with missing/inf features
+2026-08-19 23:41:50,931 | INFO     | app.models.trainer | Trained model; test metrics: {'accuracy': 0.35714285714285715, 'f1_macro': 0.29124579124579125, 'n': 70}
+2026-08-19 23:41:50,942 | INFO     | app.models.registry | Saved model testmodel (current=True)
+2026-08-19 23:41:51,023 | INFO     | app.features.validation | Dropped 49/400 rows with missing/inf features
+2026-08-19 23:41:51,027 | INFO     | app.models.predictor | Prediction for BTC/USD: HOLD (p=0.451)
+2026-08-19 23:41:51,075 | INFO     | app.features.validation | Dropped 60/60 rows with missing/inf features
+2026-08-19 23:42:01,375 | INFO     | app.data.sentiment | Backfilling sentiment for BTC/USD from 2026-08-13T00:00:00+00:00
+2026-08-19 23:43:31,166 | INFO     | httpx | HTTP Request: GET https://huggingface.co/api/agent-harnesses "HTTP/1.1 200 OK"
+2026-08-19 23:43:31,205 | INFO     | httpx | HTTP Request: HEAD https://huggingface.co/ElKulako/cryptobert/resolve/main/config.json "HTTP/1.1 307 Temporary Redirect"
+2026-08-19 23:43:31,205 | WARNING  | huggingface_hub.utils._http | Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+2026-08-19 23:43:31,246 | INFO     | httpx | HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/ElKulako/cryptobert/9e37c910fe87727cb842a9ac55c6388256fe0f15/config.json "HTTP/1.1 200 OK"
+2026-08-19 23:43:31,787 | INFO     | httpx | HTTP Request: GET https://huggingface.co/api/models/ElKulako/cryptobert/tree/main/additional_chat_templates?recursive=false&expand=false "HTTP/1.1 404 Not Found"
+2026-08-19 23:43:31,828 | INFO     | httpx | HTTP Request: GET https://huggingface.co/api/models/ElKulako/cryptobert/tree/main?recursive=true&expand=false "HTTP/1.1 200 OK"
+2026-08-19 23:43:32,091 | INFO     | httpx | HTTP Request: HEAD https://huggingface.co/ElKulako/cryptobert/resolve/main/processor_config.json "HTTP/1.1 404 Not Found"
+2026-08-19 23:43:32,137 | INFO     | httpx | HTTP Request: HEAD https://huggingface.co/ElKulako/cryptobert/resolve/main/video_preprocessor_config.json "HTTP/1.1 404 Not Found"
+2026-08-19 23:43:32,170 | INFO     | httpx | HTTP Request: HEAD https://huggingface.co/ElKulako/cryptobert/resolve/main/preprocessor_config.json "HTTP/1.1 404 Not Found"
+2026-08-19 23:43:36,263 | INFO     | app.data.sentiment | Upserted 2/2 sentiment rows for BTC/USD
+2026-08-19 23:43:43,411 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-19 23:43:43,413 | INFO     | app.data.sentiment | Sentiment backfill for BTC/USD: 2 rows upserted across 2 page(s)
+2026-08-19 23:43:43,413 | INFO     | __main__ | Sentiment backfill complete: 2 rows inserted
+2026-08-19 23:44:15,128 | INFO     | app.features.validation | Dropped 49/4245 rows with missing/inf features
+2026-08-19 23:44:15,669 | INFO     | app.models.trainer | Trained model; test metrics: {'accuracy': 0.38498212157330153, 'f1_macro': 0.3558741186835903, 'n': 839}
+2026-08-19 23:44:15,685 | INFO     | app.models.registry | Saved model sentiment_smoke_test2 (current=True)
+2026-08-19 23:44:15,961 | INFO     | app.features.validation | Dropped 49/200 rows with missing/inf features
+2026-08-19 23:44:15,973 | INFO     | app.models.predictor | Prediction for BTC/USD: HOLD (p=0.876)
+2026-08-19 23:44:16,013 | INFO     | httpx | HTTP Request: GET http://testserver/api/v1/predict?symbol=BTC%2FUSD "HTTP/1.1 200 OK"
+2026-08-19 23:44:16,131 | INFO     | httpx | HTTP Request: GET http://testserver/api/v1/sentiment?symbol=BTC%2FUSD "HTTP/1.1 200 OK"
+2026-08-19 23:44:35,886 | INFO     | app.features.validation | Dropped 49/400 rows with missing/inf features
+2026-08-19 23:44:36,145 | INFO     | app.models.trainer | Trained model; test metrics: {'accuracy': 0.35714285714285715, 'f1_macro': 0.29124579124579125, 'n': 70}
+2026-08-19 23:44:36,158 | INFO     | app.models.registry | Saved model testmodel (current=True)
+2026-08-19 23:44:36,203 | INFO     | app.features.validation | Dropped 49/400 rows with missing/inf features
+2026-08-19 23:44:36,209 | INFO     | app.models.predictor | Prediction for BTC/USD: HOLD (p=0.451)
+2026-08-19 23:44:36,257 | INFO     | app.features.validation | Dropped 60/60 rows with missing/inf features
+2026-08-20 00:15:58,182 | INFO     | app.data.sentiment | Backfilling sentiment for BTC/USD from 2024-01-01T00:00:00+00:00
+2026-08-20 00:17:31,228 | INFO     | httpx | HTTP Request: HEAD https://huggingface.co/ElKulako/cryptobert/resolve/main/config.json "HTTP/1.1 307 Temporary Redirect"
+2026-08-20 00:17:31,228 | WARNING  | huggingface_hub.utils._http | Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+2026-08-20 00:17:31,351 | INFO     | httpx | HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/ElKulako/cryptobert/9e37c910fe87727cb842a9ac55c6388256fe0f15/config.json "HTTP/1.1 200 OK"
+2026-08-20 00:17:31,669 | INFO     | httpx | HTTP Request: GET https://huggingface.co/api/models/ElKulako/cryptobert/tree/main/additional_chat_templates?recursive=false&expand=false "HTTP/1.1 404 Not Found"
+2026-08-20 00:17:31,817 | INFO     | httpx | HTTP Request: GET https://huggingface.co/api/models/ElKulako/cryptobert/tree/main?recursive=true&expand=false "HTTP/1.1 200 OK"
+2026-08-20 00:17:32,053 | INFO     | httpx | HTTP Request: HEAD https://huggingface.co/ElKulako/cryptobert/resolve/main/processor_config.json "HTTP/1.1 404 Not Found"
+2026-08-20 00:17:32,228 | INFO     | httpx | HTTP Request: HEAD https://huggingface.co/ElKulako/cryptobert/resolve/main/video_preprocessor_config.json "HTTP/1.1 404 Not Found"
+2026-08-20 00:17:32,289 | INFO     | httpx | HTTP Request: HEAD https://huggingface.co/ElKulako/cryptobert/resolve/main/preprocessor_config.json "HTTP/1.1 404 Not Found"
+2026-08-20 00:17:35,399 | INFO     | app.data.sentiment | Upserted 0/2 sentiment rows for BTC/USD
+2026-08-20 00:17:41,704 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:17:48,424 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:17:54,893 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:18:02,538 | INFO     | app.data.sentiment | Upserted 1/2 sentiment rows for BTC/USD
+2026-08-20 00:18:08,673 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:18:18,213 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:18:29,052 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:18:37,700 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:18:46,255 | INFO     | app.data.sentiment | Upserted 1/2 sentiment rows for BTC/USD
+2026-08-20 00:18:54,704 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:19:02,781 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:19:11,273 | INFO     | app.data.sentiment | Upserted 1/2 sentiment rows for BTC/USD
+2026-08-20 00:19:19,597 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:19:27,664 | INFO     | app.data.sentiment | Upserted 1/2 sentiment rows for BTC/USD
+2026-08-20 00:19:36,210 | INFO     | app.data.sentiment | Upserted 1/2 sentiment rows for BTC/USD
+2026-08-20 00:19:44,680 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:19:53,113 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:20:02,204 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:20:10,802 | INFO     | app.data.sentiment | Upserted 1/2 sentiment rows for BTC/USD
+2026-08-20 00:20:18,963 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:20:27,483 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:20:35,883 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:20:44,232 | INFO     | app.data.sentiment | Upserted 1/2 sentiment rows for BTC/USD
+2026-08-20 00:20:52,530 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:21:01,139 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:21:09,419 | INFO     | app.data.sentiment | Upserted 1/2 sentiment rows for BTC/USD
+2026-08-20 00:21:17,417 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:21:25,832 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:21:34,151 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:21:42,074 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:21:50,295 | INFO     | app.data.sentiment | Upserted 1/2 sentiment rows for BTC/USD
+2026-08-20 00:21:58,735 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:22:07,550 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:22:16,475 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:22:25,025 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:22:33,264 | INFO     | app.data.sentiment | Upserted 1/2 sentiment rows for BTC/USD
+2026-08-20 00:22:41,554 | INFO     | app.data.sentiment | Upserted 1/2 sentiment rows for BTC/USD
+2026-08-20 00:22:49,570 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:22:57,630 | INFO     | app.data.sentiment | Upserted 1/2 sentiment rows for BTC/USD
+2026-08-20 00:23:05,943 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:23:14,858 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:23:23,280 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:23:32,840 | INFO     | app.data.sentiment | Upserted 1/2 sentiment rows for BTC/USD
+2026-08-20 00:23:40,996 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:23:48,737 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:23:56,760 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:24:04,558 | INFO     | app.data.sentiment | Upserted 1/2 sentiment rows for BTC/USD
+2026-08-20 00:24:13,077 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:24:21,124 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:24:29,143 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:24:37,112 | INFO     | app.data.sentiment | Upserted 1/2 sentiment rows for BTC/USD
+2026-08-20 00:24:44,948 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:24:52,999 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:25:01,270 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:25:09,244 | INFO     | app.data.sentiment | Upserted 1/2 sentiment rows for BTC/USD
+2026-08-20 00:25:17,334 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:25:25,536 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:25:33,505 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:25:41,316 | INFO     | app.data.sentiment | Upserted 1/2 sentiment rows for BTC/USD
+2026-08-20 00:25:49,261 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:25:57,093 | INFO     | app.data.sentiment | Upserted 1/2 sentiment rows for BTC/USD
+2026-08-20 00:26:05,235 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:26:13,311 | INFO     | app.data.sentiment | Upserted 1/2 sentiment rows for BTC/USD
+2026-08-20 00:26:20,943 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:26:29,107 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:26:37,102 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:26:44,984 | INFO     | app.data.sentiment | Upserted 1/2 sentiment rows for BTC/USD
+2026-08-20 00:26:52,866 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:27:01,012 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:27:08,826 | INFO     | app.data.sentiment | Upserted 1/2 sentiment rows for BTC/USD
+2026-08-20 00:27:16,807 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:27:25,098 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:27:33,361 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:27:42,056 | INFO     | app.data.sentiment | Upserted 1/2 sentiment rows for BTC/USD
+2026-08-20 00:27:50,490 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:27:58,538 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:28:06,945 | INFO     | app.data.sentiment | Upserted 1/2 sentiment rows for BTC/USD
+2026-08-20 00:28:15,073 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:28:23,326 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:28:31,560 | INFO     | app.data.sentiment | Upserted 1/2 sentiment rows for BTC/USD
+2026-08-20 00:28:39,802 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:28:48,216 | INFO     | app.data.sentiment | Upserted 1/2 sentiment rows for BTC/USD
+2026-08-20 00:28:56,219 | INFO     | app.data.sentiment | Upserted 1/2 sentiment rows for BTC/USD
+2026-08-20 00:29:05,063 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:29:13,730 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:29:21,909 | INFO     | app.data.sentiment | Upserted 1/2 sentiment rows for BTC/USD
+2026-08-20 00:29:30,223 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:29:38,186 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:29:45,858 | INFO     | app.data.sentiment | Upserted 1/2 sentiment rows for BTC/USD
+2026-08-20 00:58:54,535 | INFO     | app.data.sentiment | Backfilling sentiment for BTC/USD from 2026-06-01T00:00:00+00:00
+2026-08-20 00:58:59,110 | WARNING  | app.data.sentiment | CryptoCompare's quoted call quota is exceeded ({'calls_made': {'second': 1, 'minute': 1, 'hour': 95, 'day': 104, 'month': 105, 'total_calls': 108}, 'max_calls': {'second': 1, 'minute': 10, 'hour': 100, 'day': 100, 'month': 100}}) — requests are still succeeding so far, so this is informational, not fatal.
+2026-08-20 00:59:13,683 | INFO     | httpx | HTTP Request: HEAD https://huggingface.co/ElKulako/cryptobert/resolve/main/config.json "HTTP/1.1 307 Temporary Redirect"
+2026-08-20 00:59:13,808 | INFO     | httpx | HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/ElKulako/cryptobert/9e37c910fe87727cb842a9ac55c6388256fe0f15/config.json "HTTP/1.1 200 OK"
+2026-08-20 00:59:14,058 | INFO     | httpx | HTTP Request: GET https://huggingface.co/api/models/ElKulako/cryptobert/tree/main/additional_chat_templates?recursive=false&expand=false "HTTP/1.1 404 Not Found"
+2026-08-20 00:59:14,211 | INFO     | httpx | HTTP Request: GET https://huggingface.co/api/models/ElKulako/cryptobert/tree/main?recursive=true&expand=false "HTTP/1.1 200 OK"
+2026-08-20 00:59:14,458 | INFO     | httpx | HTTP Request: HEAD https://huggingface.co/ElKulako/cryptobert/resolve/main/processor_config.json "HTTP/1.1 404 Not Found"
+2026-08-20 00:59:14,502 | INFO     | httpx | HTTP Request: HEAD https://huggingface.co/ElKulako/cryptobert/resolve/main/video_preprocessor_config.json "HTTP/1.1 404 Not Found"
+2026-08-20 00:59:14,503 | WARNING  | huggingface_hub.utils._http | Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+2026-08-20 00:59:14,663 | INFO     | httpx | HTTP Request: HEAD https://huggingface.co/ElKulako/cryptobert/resolve/main/preprocessor_config.json "HTTP/1.1 404 Not Found"
+2026-08-20 00:59:17,842 | INFO     | app.data.sentiment | Upserted 0/2 sentiment rows for BTC/USD
+2026-08-20 00:59:24,468 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:59:31,152 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:59:38,567 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:59:45,010 | INFO     | app.data.sentiment | Upserted 0/2 sentiment rows for BTC/USD
+2026-08-20 00:59:51,875 | INFO     | app.data.sentiment | Upserted 0/1 sentiment rows for BTC/USD
+2026-08-20 00:59:52,003 | INFO     | app.data.sentiment | No more articles returned; stopping at page 6
+2026-08-20 00:59:52,004 | INFO     | app.data.sentiment | Sentiment backfill for BTC/USD: 0 rows upserted across 7 page(s)
+2026-08-20 00:59:52,004 | INFO     | __main__ | Sentiment backfill complete: 0 rows inserted
+2026-08-20 01:02:35,079 | INFO     | app.features.validation | Dropped 49/400 rows with missing/inf features
+2026-08-20 01:02:35,352 | INFO     | app.models.trainer | Trained model; test metrics: {'accuracy': 0.35714285714285715, 'f1_macro': 0.29124579124579125, 'n': 70}
+2026-08-20 01:02:35,360 | INFO     | app.models.registry | Saved model testmodel (current=True)
+2026-08-20 01:02:35,425 | INFO     | app.features.validation | Dropped 49/400 rows with missing/inf features
+2026-08-20 01:02:35,430 | INFO     | app.models.predictor | Prediction for BTC/USD: HOLD (p=0.451)
+2026-08-20 01:02:35,473 | INFO     | app.features.validation | Dropped 60/60 rows with missing/inf features
+2026-08-20 01:03:06,123 | INFO     | app.data.sentiment | Resuming sentiment backfill for BTC/USD from 2026-07-22T00:00:00 (oldest already stored), toward requested start 2026-06-01T00:00:00+00:00
+2026-08-20 01:03:06,418 | WARNING  | app.data.sentiment | Stopping at page 0: You are over your rate limit please upgrade your account!. This is expected once the free-tier quota is hit, not a bug — re-run the same command later to continue; it resumes from the oldest date already stored (currently 2026-07-22 00:00:00).
+2026-08-20 01:03:06,419 | INFO     | app.data.sentiment | Sentiment backfill for BTC/USD: 0 rows upserted across 1 page(s)
+2026-08-20 01:03:06,419 | INFO     | __main__ | Sentiment backfill complete: 0 rows inserted
+2026-08-20 01:06:48,407 | INFO     | app.features.validation | Dropped 49/400 rows with missing/inf features
+2026-08-20 01:06:48,653 | INFO     | app.models.trainer | Trained model; test metrics: {'accuracy': 0.35714285714285715, 'f1_macro': 0.29124579124579125, 'n': 70}
+2026-08-20 01:06:48,661 | INFO     | app.models.registry | Saved model testmodel (current=True)
+2026-08-20 01:06:48,715 | INFO     | app.features.validation | Dropped 49/400 rows with missing/inf features
+2026-08-20 01:06:48,723 | INFO     | app.models.predictor | Prediction for BTC/USD: HOLD (p=0.451)
+2026-08-20 01:06:48,780 | INFO     | app.features.validation | Dropped 60/60 rows with missing/inf features
+2026-08-20 01:06:57,739 | INFO     | app.data.sentiment | Resuming sentiment backfill for BTC/USD from 2026-07-22T00:00:00 (oldest already stored), toward requested start 2015-01-01T00:00:00+00:00
+2026-08-20 01:06:58,041 | WARNING  | app.data.sentiment | Stopping at page 0: You are over your rate limit please upgrade your account!. This is expected once the free-tier quota is hit, not a bug — re-run the same command later to continue; it resumes from the oldest date already stored (currently 2026-07-22 00:00:00).
+2026-08-20 01:06:58,041 | INFO     | app.data.sentiment | Sentiment backfill for BTC/USD: 0 rows upserted across 1 page(s)
+2026-08-20 01:07:30,749 | INFO     | app.features.validation | Dropped 49/400 rows with missing/inf features
+2026-08-20 01:07:31,032 | INFO     | app.models.trainer | Trained model; test metrics: {'accuracy': 0.35714285714285715, 'f1_macro': 0.29124579124579125, 'n': 70}
+2026-08-20 01:07:31,046 | INFO     | app.models.registry | Saved model testmodel (current=True)
+2026-08-20 01:07:31,091 | INFO     | app.features.validation | Dropped 49/400 rows with missing/inf features
+2026-08-20 01:07:31,096 | INFO     | app.models.predictor | Prediction for BTC/USD: HOLD (p=0.451)
+2026-08-20 01:07:31,131 | INFO     | app.features.validation | Dropped 60/60 rows with missing/inf features
