@@ -1,6 +1,8 @@
 """Prediction endpoint: latest BUY/SELL/HOLD signal for a symbol."""
 from __future__ import annotations
 
+from datetime import datetime
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -19,6 +21,7 @@ class PredictionResponse(BaseModel):
     signal: str
     probability: float
     model_version: str
+    as_of: datetime  # latest stored candle the signal was computed from
 
 
 @router.get("", response_model=PredictionResponse)
@@ -48,4 +51,5 @@ def predict(
         signal=signal.signal,
         probability=signal.probability,
         model_version=signal.model_version,
+        as_of=df.index[-1],
     )

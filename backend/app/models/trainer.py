@@ -105,7 +105,15 @@ def train(
         feature_columns=FEATURE_COLUMNS,
         labels=list(LABELS),
         metrics=metrics,
-        metadata={"n_train": len(X_train), "n_test": len(X_test), "label_threshold": label_threshold},
+        metadata={
+            "n_train": len(X_train),
+            "n_test": len(X_test),
+            "label_threshold": label_threshold,
+            # Training cutoff as dates, so backtests can separate in-sample
+            # (the model has seen these rows) from genuinely out-of-sample.
+            "train_end": X_train.index[-1].isoformat() if len(X_train) else None,
+            "test_start": X_test.index[0].isoformat() if len(X_test) else None,
+        },
     )
     registry.save(artifact, make_current=make_current)
     return artifact
