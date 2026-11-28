@@ -26,9 +26,14 @@ _scheduler: Optional[object] = None  # APScheduler BackgroundScheduler instance
 def _run_pipeline() -> None:
     """One scheduled tick: ingest -> predict -> (paper/live) execute."""
     logger.info("Scheduler tick: running daily pipeline for %s", settings.base_symbol)
-    # TODO: from app.data.ingestion import ingest_latest; ingest_latest(...)
 
+    from app.data.ingestion import ingest_latest as ingest_latest_candles
     from app.data.sentiment import ingest_latest as ingest_latest_sentiment
+
+    try:
+        ingest_latest_candles(settings.base_symbol)
+    except Exception:  # pragma: no cover - keep going so sentiment still updates
+        logger.exception("Candle ingestion failed; continuing")
 
     try:
         ingest_latest_sentiment(settings.base_symbol)
@@ -48,16 +53,33 @@ def _crawl_sentiment_backward() -> None:
     oldest date already stored and stops gracefully once it hits that wall,
     so calling this once a day slowly builds real historical coverage
     without any manual re-running — see docs/future-directions.md.
+
+    Holes *inside* the stored range (days the backend was down) are filled
+    first: recent sentiment feeds live predictions, so it's worth more of
+    the daily quota than 2015-era history.
     """
     from datetime import datetime, timezone
 
-    from app.data.sentiment import backfill
+    from app.data.sentiment import backfill, fill_gaps
 
     target = datetime.fromisoformat(settings.sentiment_backfill_start).replace(tzinfo=timezone.utc)
     try:
+        fill_gaps(settings.base_symbol, max_pages=500)
         backfill(settings.base_symbol, start=target, max_pages=500)
     except Exception:  # pragma: no cover - don't let this fail the scheduler
         logger.exception("Sentiment backward crawl failed; continuing")
+
+
+def _startup_catchup() -> None:
+    """Close any gaps left while the backend was off: candles, then sentiment."""
+    from app.data.ingestion import ingest_latest as ingest_latest_candles
+
+    logger.info("Startup catch-up: refreshing candles and sentiment coverage")
+    try:
+        ingest_latest_candles(settings.base_symbol)
+    except Exception:  # pragma: no cover
+        logger.exception("Startup candle catch-up failed; continuing")
+    _crawl_sentiment_backward()
 
 
 def start_scheduler() -> None:
@@ -77,11 +99,20 @@ def start_scheduler() -> None:
         )
         return
 
-    scheduler = BackgroundScheduler(timezone="UTC")
-    # Daily, shortly after the UTC daily candle closes.
+    # coalesce + a generous misfire grace: on a laptop, the process is often
+    # asleep at 00:05/00:15 UTC. APScheduler's default grace is 1 second, so
+    # a wake-up minutes later silently skipped the day's run — one reason
+    # sentiment coverage stalled. With this, a late wake still runs it once.
+    scheduler = BackgroundScheduler(
+        timezone="UTC",
+        job_defaults={"coalesce": True, "misfire_grace_time": 6 * 60 * 60},
+    )
+    # Daily, shortly after the UTC daily candle closes. The explicit timezone
+    # matters: a CronTrigger built directly uses the machine's local zone,
+    # not the scheduler's, so without it this fired at 00:05 *local* time.
     scheduler.add_job(
         _run_pipeline,
-        CronTrigger(hour=0, minute=5),
+        CronTrigger(hour=0, minute=5, timezone="UTC"),
         id="daily_pipeline",
         replace_existing=True,
     )
@@ -90,14 +121,29 @@ def start_scheduler() -> None:
     # (heavier, CPU-bound) model loading doesn't bunch up with the main tick.
     scheduler.add_job(
         _crawl_sentiment_backward,
-        CronTrigger(hour=0, minute=15),
+        CronTrigger(hour=0, minute=15, timezone="UTC"),
         id="sentiment_backfill_crawl",
+        replace_existing=True,
+    )
+    # Catch-up on startup. The job store is in-memory, so runs missed while
+    # the backend was *off* (not just asleep) are never replayed — without
+    # this, coverage only advanced if the server happened to be up at 00:15.
+    # Delayed slightly so app startup isn't competing with model loading.
+    from datetime import datetime, timedelta, timezone
+
+    from apscheduler.triggers.date import DateTrigger
+
+    scheduler.add_job(
+        _startup_catchup,
+        DateTrigger(run_date=datetime.now(timezone.utc) + timedelta(seconds=30)),
+        id="startup_catchup",
         replace_existing=True,
     )
     scheduler.start()
     _scheduler = scheduler
     logger.info(
-        "Scheduler started (daily_pipeline @ 00:05 UTC, sentiment_backfill_crawl @ 00:15 UTC)"
+        "Scheduler started (daily_pipeline @ 00:05 UTC, sentiment_backfill_crawl @ 00:15 UTC, "
+        "startup catch-up in 30s)"
     )
 
 

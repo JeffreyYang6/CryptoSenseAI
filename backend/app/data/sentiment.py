@@ -198,6 +198,48 @@ def _oldest_stored_ts(symbol: str) -> datetime | None:
         ).scalar()
 
 
+def _crawl_back(symbol: str, lts: int | None, stop_ts: int, max_pages: int) -> tuple[int, int, bool]:
+    """Page backward from `lts` (None = newest) until reaching `stop_ts`.
+
+    Scores and upserts *per page*, so partial progress survives a rate limit
+    or interruption. Returns (rows upserted, pages fetched, rate_limited).
+    Shared by `backfill` (extends the oldest edge) and `fill_gaps` (repairs
+    holes left while the backend was down).
+    """
+    total = 0
+    pages = 0
+    floor_ts: int | None = None
+    for _ in range(max_pages):
+        try:
+            articles = _fetch_articles(symbol, lts=lts)
+        except RateLimitError as exc:
+            logger.warning(
+                "Stopping after %d page(s): %s. This is expected once the free-tier "
+                "quota is hit, not a bug — the next run resumes where this one stopped.",
+                pages, exc,
+            )
+            return total, pages, True
+        pages += 1
+
+        if not articles:
+            logger.info("Reached the end of the archive at page %d", pages)
+            break
+
+        oldest_ts = articles[-1]["published_on"]
+        if floor_ts is not None and oldest_ts >= floor_ts:
+            logger.warning("Pagination stalled (oldest ts didn't advance); stopping at page %d", pages)
+            break
+        floor_ts = oldest_ts
+
+        daily = _aggregate_daily(_score_articles(articles))
+        total += upsert_sentiment(symbol, daily)
+
+        if oldest_ts <= stop_ts:
+            break
+        lts = oldest_ts - 1
+    return total, pages, False
+
+
 def backfill(symbol: str, start: datetime, max_pages: int = 2000) -> int:
     """Backfill sentiment from `start` to now.
 
@@ -215,6 +257,9 @@ def backfill(symbol: str, start: datetime, max_pages: int = 2000) -> int:
     of its quota re-covering already-fetched recent days before reaching new
     ground. Just re-run the same command later (the quota resets, cadence
     unconfirmed — try again the next day) to continue further back.
+
+    Note this only ever extends the *oldest* edge. Holes newer than that
+    (e.g. days the backend was down) are `fill_gaps`'s job.
     """
     start = start if start.tzinfo else start.replace(tzinfo=timezone.utc)
     start_ts = int(start.timestamp())
@@ -223,50 +268,84 @@ def backfill(symbol: str, start: datetime, max_pages: int = 2000) -> int:
     lts: int | None = None
     if resume_from is not None:
         resume_ts = int(resume_from.replace(tzinfo=timezone.utc).timestamp())
-        if resume_ts > start_ts:
-            lts = resume_ts - 1
-            logger.info(
-                "Resuming sentiment backfill for %s from %s (oldest already stored), "
-                "toward requested start %s",
-                symbol, resume_from.isoformat(), start.isoformat(),
-            )
-    if lts is None:
+        if resume_ts <= start_ts:
+            logger.info("Sentiment for %s already reaches %s; nothing to backfill", symbol, start.date())
+            return 0
+        lts = resume_ts - 1
+        logger.info(
+            "Resuming sentiment backfill for %s from %s (oldest already stored), "
+            "toward requested start %s",
+            symbol, resume_from.isoformat(), start.isoformat(),
+        )
+    else:
         logger.info("Backfilling sentiment for %s from %s", symbol, start.isoformat())
 
+    total, pages, _ = _crawl_back(symbol, lts, start_ts, max_pages)
+    logger.info("Sentiment backfill for %s: %d rows upserted across %d page(s)", symbol, total, pages)
+    return total
+
+
+def find_gaps(days: list[datetime], today: datetime) -> list[tuple[datetime, datetime]]:
+    """Missing stretches between stored days, most recent first.
+
+    `days` are stored UTC day buckets (naive or aware); `today` is the
+    current UTC day. Each gap is (last day present before it, first day
+    present after it) — with `today` standing in as the upper edge when
+    the newest stored day is older than yesterday. Pure function, so the
+    gap logic is testable without a DB.
+    """
+    norm = sorted({d.replace(tzinfo=None) for d in days})
+    if not norm:
+        return []
+    today = today.replace(tzinfo=None, hour=0, minute=0, second=0, microsecond=0)
+    # Interior holes need >= 2 missing days: a lone missing day is usually a
+    # genuinely newsless day (more likely in 2015-era data), and re-crawling
+    # it every run would waste quota forever. The edge up to today is always
+    # filled, since that's where recent features come from.
+    gaps = [(a, b) for a, b in zip(norm, norm[1:]) if (b - a).days > 2]
+    if (today - norm[-1]).days > 1:
+        gaps.append((norm[-1], today))
+    return list(reversed(gaps))
+
+
+def fill_gaps(symbol: str, max_pages: int = 500) -> int:
+    """Re-crawl holes inside the stored range, newest hole first.
+
+    The daily tick only fetches the newest page, and `backfill` only extends
+    the oldest edge — so any stretch the backend was down for (scheduler
+    not running) would otherwise stay empty forever. Each hole is crawled
+    backward from its newer edge; if the quota runs out mid-hole, the part
+    already filled shrinks it, so the next run picks up the remainder.
+    """
+    with SessionLocal() as db:
+        days = list(db.execute(select(Sentiment.ts).where(Sentiment.symbol == symbol)).scalars())
+
+    gaps = find_gaps(days, datetime.now(timezone.utc))
+    if not gaps:
+        return 0
+    logger.info(
+        "Filling %d sentiment gap(s) for %s; newest: %s -> %s",
+        len(gaps), symbol, gaps[0][0].date(), gaps[0][1].date(),
+    )
+
     total = 0
-    floor_ts: int | None = None
-    page = 0
-    for page in range(max_pages):
-        try:
-            articles = _fetch_articles(symbol, lts=lts)
-        except RateLimitError as exc:
-            logger.warning(
-                "Stopping at page %d: %s. This is expected once the free-tier quota "
-                "is hit, not a bug — re-run the same command later to continue; it "
-                "resumes from the oldest date already stored (currently %s).",
-                page, exc, _oldest_stored_ts(symbol),
-            )
+    budget = max_pages
+    for older, newer in gaps:
+        if budget <= 0:
+            break
+        today = datetime.now(timezone.utc).replace(tzinfo=None, hour=0, minute=0, second=0, microsecond=0)
+        # Upper edge is today -> start from the newest page; otherwise just
+        # below the first day already present after the hole.
+        lts = None if newer >= today else int(newer.replace(tzinfo=timezone.utc).timestamp()) - 1
+        # Stop once we've reached into the last day present before the hole.
+        stop_ts = int(older.replace(tzinfo=timezone.utc).timestamp()) + 86_400
+        rows, pages, rate_limited = _crawl_back(symbol, lts, stop_ts, budget)
+        total += rows
+        budget -= pages
+        if rate_limited:
             break
 
-        if not articles:
-            logger.info("Reached the end of the archive at page %d", page)
-            break
-
-        oldest_ts = articles[-1]["published_on"]
-        if floor_ts is not None and oldest_ts >= floor_ts:
-            logger.warning("Pagination stalled (oldest ts didn't advance); stopping at page %d", page)
-            break
-        floor_ts = oldest_ts
-
-        daily = _aggregate_daily(_score_articles(articles))
-        total += upsert_sentiment(symbol, daily)
-
-        if oldest_ts <= start_ts:
-            logger.info("Reached requested start date at page %d", page)
-            break
-        lts = oldest_ts - 1
-
-    logger.info("Sentiment backfill for %s: %d rows upserted across %d page(s)", symbol, total, page + 1)
+    logger.info("Sentiment gap fill for %s: %d rows upserted", symbol, total)
     return total
 
 

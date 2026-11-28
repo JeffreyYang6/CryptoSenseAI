@@ -12,6 +12,7 @@ import urllib.request
 from datetime import datetime, timezone
 
 import pandas as pd
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from app.core.config import settings
@@ -90,8 +91,14 @@ def _fetch_ohlcv(symbol: str, timeframe: str, since: datetime | None) -> pd.Data
     return df.sort_values("ts").reset_index(drop=True)
 
 
-def upsert_candles(symbol: str, df: pd.DataFrame) -> int:
-    """Insert candles, ignoring rows that already exist (by symbol, ts)."""
+def upsert_candles(symbol: str, df: pd.DataFrame, update_existing: bool = False) -> int:
+    """Insert candles keyed by (symbol, ts).
+
+    By default existing rows are left alone (finished history never changes).
+    `update_existing=True` overwrites them instead — needed for the recurring
+    refresh, since the newest daily candle is still forming when first stored
+    and would otherwise keep its partial OHLCV forever (see docs/design.md).
+    """
     if df.empty:
         return 0
 
@@ -109,7 +116,13 @@ def upsert_candles(symbol: str, df: pd.DataFrame) -> int:
     ]
 
     stmt = pg_insert(Candle).values(rows)
-    stmt = stmt.on_conflict_do_nothing(index_elements=["symbol", "ts"])
+    if update_existing:
+        stmt = stmt.on_conflict_do_update(
+            index_elements=["symbol", "ts"],
+            set_={c: stmt.excluded[c] for c in ("open", "high", "low", "close", "volume")},
+        )
+    else:
+        stmt = stmt.on_conflict_do_nothing(index_elements=["symbol", "ts"])
 
     with SessionLocal() as db:
         result = db.execute(stmt)
@@ -119,13 +132,37 @@ def upsert_candles(symbol: str, df: pd.DataFrame) -> int:
     return inserted
 
 
+# The live fetch returns the last ~30 candles; if the newest stored one is
+# older than this, a plain live fetch would leave a hole, so pull from there.
+_LIVE_WINDOW_DAYS = 25
+
+
+def _newest_stored_ts(symbol: str) -> datetime | None:
+    with SessionLocal() as db:
+        return db.execute(select(func.max(Candle.ts)).where(Candle.symbol == symbol)).scalar()
+
+
 def ingest_latest(symbol: str | None = None, timeframe: str | None = None) -> int:
-    """Fetch and store the most recent candles for `symbol`."""
+    """Fetch and store the most recent candles for `symbol`.
+
+    Overwrites the re-fetched window so the still-forming candle gets its
+    final values, and catches up from the newest stored candle when the
+    backend has been down longer than the live window covers.
+    """
     symbol = symbol or settings.base_symbol
     timeframe = timeframe or settings.timeframe
+
+    newest = _newest_stored_ts(symbol)
+    since = None
+    if newest is not None:
+        newest_utc = newest.replace(tzinfo=timezone.utc)
+        if (datetime.now(timezone.utc) - newest_utc).days > _LIVE_WINDOW_DAYS:
+            since = newest_utc
+            logger.info("Candles for %s are stale (newest %s); catching up", symbol, newest.date())
+
     logger.info("Ingesting latest %s candles for %s", timeframe, symbol)
-    df = _fetch_ohlcv(symbol, timeframe, since=None)
-    return upsert_candles(symbol, df)
+    df = _fetch_ohlcv(symbol, timeframe, since=since)
+    return upsert_candles(symbol, df, update_existing=True)
 
 
 def backfill(symbol: str, timeframe: str, start: datetime) -> int:

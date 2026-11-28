@@ -100,3 +100,32 @@ re-walking from "now" every run. Added a second daily scheduler job
 pushes a little further back and stops gracefully when rate-limited, so full
 historical coverage builds up on its own over some weeks without manual
 re-running.
+
+**Crawl stalled, then fixed (2026-11-06):** coverage never moved past
+2026-07-22 → 2026-08-20. Three causes:
+1. The crawl only ran if the backend happened to be up at 00:15 UTC. The
+   job store is in-memory, so runs missed while it was off were never
+   replayed, and APScheduler's default 1-second misfire grace also dropped
+   runs when the laptop woke up late.
+2. `backfill` only extends the *oldest* edge, and the daily tick only
+   fetches the newest page. Days the backend was down (2026-08-21 onward)
+   would have stayed empty forever.
+   (Also: both cron jobs actually ran at 00:05/00:15 *local* time, because
+   a directly-built `CronTrigger` ignores the scheduler's UTC timezone.
+   They are now pinned to UTC.)
+3. Candle ingestion had the same blind spot: the daily tick wasn't wired up
+   at all, and a live fetch only covers the last ~30 days.
+
+Fixes:
+- The scheduler now uses coalesce plus a 6h misfire grace, and runs a
+  catch-up job (candles, then sentiment) 30s after every startup.
+- New `fill_gaps` re-crawls holes inside the stored range, newest first,
+  before `backfill` spends the rest of the quota. A lone missing day is
+  skipped as most likely newsless, so it can't burn quota every run.
+- `ingest_latest` for candles catches up from the newest stored candle and
+  overwrites the re-fetched window, so the still-forming daily candle gets
+  its final values.
+
+Coverage still only grows while the backend runs. The dashboard's
+"Sentiment history" tile shows progress and the queued gaps
+(`GET /api/v1/sentiment/coverage`).
