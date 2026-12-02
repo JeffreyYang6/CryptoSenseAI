@@ -69,3 +69,21 @@ class Trade(Base):
     paper: Mapped[bool] = mapped_column(default=True)  # True = simulated, not on-exchange
     exchange_order_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
     created_at: Mapped[datetime] = mapped_column(nullable=False)
+    # Added with the executor (app/trading). `ts` is the daily candle the
+    # decision was made from; `created_at` is when the order was placed.
+    fee: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)  # quote currency (USD)
+    reason: Mapped[str | None] = mapped_column(String(16), nullable=True)  # signal / stop_loss
+
+
+class BotState(Base):
+    """Single-row switch the dashboard flips to pause/resume the bot.
+
+    Whether the bot trades *real money* is not stored here: that's the
+    LIVE_TRADING env var, so it can only be changed on the server.
+    """
+
+    __tablename__ = "bot_state"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)  # always 1
+    enabled: Mapped[bool] = mapped_column(nullable=False, default=False)
+    updated_at: Mapped[datetime] = mapped_column(nullable=False)

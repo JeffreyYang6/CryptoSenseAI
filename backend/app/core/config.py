@@ -32,6 +32,11 @@ def _load_dotenv(path: Path) -> None:
 _load_dotenv(BACKEND_DIR / ".env")
 
 
+def _float_env(name: str, default: float | None = None) -> float | None:
+    raw = os.getenv(name, "").strip()
+    return float(raw) if raw else default
+
+
 class Settings(BaseModel):
     """Typed view over the process environment."""
 
@@ -75,10 +80,26 @@ class Settings(BaseModel):
     )
 
     # --- Trading ---
-    # Master switch. When False the bot only logs intended trades (paper mode).
+    # Master switch. When False the bot only simulates trades (paper mode).
+    # The dashboard can pause/resume the bot but can never change this.
     live_trading: bool = Field(default_factory=lambda: os.getenv("LIVE_TRADING", "false").lower() == "true")
     base_symbol: str = Field(default_factory=lambda: os.getenv("BASE_SYMBOL", "BTC/USD"))
     timeframe: str = Field(default_factory=lambda: os.getenv("TIMEFRAME", "1d"))
+    # Cap on the bot's position value in USD. Paper: optional (unset = use all
+    # paper cash, like the backtest). Live: required, or the bot won't trade.
+    max_position_usd: float | None = Field(default_factory=lambda: _float_env("MAX_POSITION_USD"))
+    # Exit when the close is this fraction below the average entry price
+    # (e.g. 0.08 = 8%), whatever the signal says. Checked once per daily tick.
+    # Live: required (docs/design.md: no live trading without the risk overlay).
+    stop_loss_pct: float | None = Field(default_factory=lambda: _float_env("STOP_LOSS_PCT"))
+    paper_starting_cash: float = Field(default_factory=lambda: _float_env("PAPER_STARTING_CASH", 10_000.0))
+    # Simulated fee per paper fill. 0.4% = Kraken Pro's entry-tier taker fee.
+    paper_fee: float = Field(default_factory=lambda: _float_env("PAPER_FEE", 0.004))
+    # Live only: send orders with Kraken's `validate` flag, so Kraken checks
+    # keys, permissions and order params without placing anything.
+    kraken_validate_only: bool = Field(
+        default_factory=lambda: os.getenv("KRAKEN_VALIDATE_ONLY", "false").lower() == "true"
+    )
 
     # --- Model artifacts ---
     saved_models_dir: Path = Field(default_factory=lambda: BACKEND_DIR / "saved_models")

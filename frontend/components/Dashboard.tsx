@@ -9,9 +9,11 @@ import {
   type ModelStatus,
   type Prediction,
   type SentimentRow,
+  type TradingStatus,
 } from "@/lib/api";
 import { DAY_MS, axisUSD, fmtDate, fmtNum, fmtPct, fmtUSD } from "@/lib/format";
 import { windowStats } from "@/lib/metrics";
+import BotPanel, { ModeChip } from "./BotPanel";
 import DataTable from "./DataTable";
 import TimeChart from "./TimeChart";
 import { useApi, type ApiState } from "./useApi";
@@ -40,6 +42,8 @@ export default function Dashboard() {
   const prediction = useApi<Prediction>("/api/v1/predict", reloadKey);
   const model = useApi<ModelStatus>("/api/v1/model/status", reloadKey);
   const backtest = useApi<Backtest>(`/api/v1/backtest?fee=${fee}`, reloadKey);
+  const [botKey, setBotKey] = useState(0);
+  const trading = useApi<TradingStatus>("/api/v1/trading/status", reloadKey + botKey);
 
   const allCandles = useMemo(() => candles.data?.candles ?? [], [candles.data]);
   const oosMs = backtest.data?.oos_start ? tsToMs(backtest.data.oos_start) : null;
@@ -57,14 +61,9 @@ export default function Dashboard() {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold">CryptoSense · BTC/USD</h1>
-          <p className="secondary text-sm mt-1">Daily model signal, market data, sentiment, and backtest.</p>
+          <p className="secondary text-sm mt-1">Daily model signal, trading bot, market data, sentiment, and backtest.</p>
         </div>
-        <span className="chip" title="Auto-trading is not built yet (plan steps 3.5-4)">
-          <svg width="8" height="8" aria-hidden>
-            <circle cx="4" cy="4" r="4" style={{ fill: "var(--text-muted)" }} />
-          </svg>
-          Read-only · trading disabled
-        </span>
+        <ModeChip state={trading} />
       </header>
 
       {backendDown && (
@@ -88,6 +87,8 @@ export default function Dashboard() {
         <CoverageTile state={coverage} now={now} />
         <ModelTile state={model} />
       </section>
+
+      <BotPanel state={trading} onChange={() => setBotKey((k) => k + 1)} />
 
       <section aria-label="Filters" className="flex flex-wrap items-center gap-4">
         <div className="seg" role="group" aria-label="Date range">

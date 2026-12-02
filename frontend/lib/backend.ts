@@ -1,4 +1,4 @@
-// Server-side only: forwards a GET to FastAPI. The browser only ever talks
+// Server-side only: forwards a request to FastAPI. The browser only ever talks
 // to this Next app, so CORS stays out of the picture and production just
 // sets BACKEND_URL (e.g. the Railway/Render URL).
 //
@@ -7,10 +7,10 @@
 // plain fetch of the same URL takes ~200ms.
 const BACKEND_URL = process.env.BACKEND_URL ?? "http://127.0.0.1:8000";
 
-export async function forward(path: string, signal: AbortSignal): Promise<Response> {
+export async function forward(path: string, signal: AbortSignal, init?: RequestInit): Promise<Response> {
   const url = `${BACKEND_URL}${path}`;
   try {
-    const res = await fetch(url, { cache: "no-store", signal });
+    const res = await fetch(url, { cache: "no-store", ...init, signal });
     return new Response(await res.arrayBuffer(), {
       status: res.status,
       headers: { "content-type": res.headers.get("content-type") ?? "application/json" },

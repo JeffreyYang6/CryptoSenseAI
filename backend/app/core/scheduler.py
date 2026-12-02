@@ -40,8 +40,14 @@ def _run_pipeline() -> None:
     except Exception:  # pragma: no cover - don't let sentiment failures kill the tick
         logger.exception("Sentiment ingestion failed; continuing")
 
-    # TODO: from app.models.predictor import Predictor; signal = predictor.predict_latest()
-    # TODO: route signal to executor (paper if not settings.live_trading)
+    _trade()
+
+
+def _trade() -> None:
+    """Predict from the just-closed candle and route it to the executor."""
+    from app.trading.executor import run_tick
+
+    run_tick(settings.base_symbol)  # logs and swallows its own errors
 
 
 def _crawl_sentiment_backward() -> None:
@@ -79,6 +85,9 @@ def _startup_catchup() -> None:
         ingest_latest_candles(settings.base_symbol)
     except Exception:  # pragma: no cover
         logger.exception("Startup candle catch-up failed; continuing")
+    # Trade before the slow sentiment crawl: if the backend was off at 00:05,
+    # today's decision still happens. No-op if today's candle was handled.
+    _trade()
     _crawl_sentiment_backward()
 
 

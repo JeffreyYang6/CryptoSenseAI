@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.router import router
 from app.core.logging import get_logger
 from app.core.scheduler import start_scheduler, stop_scheduler
+from app.db.migrations.init_db import ensure_schema
 
 logger = get_logger(__name__)
 
@@ -14,6 +15,11 @@ logger = get_logger(__name__)
 async def lifespan(app: FastAPI):
     # --- Startup ---
     logger.info("Starting up...")
+    try:
+        # Idempotent: adds the bot_state table and new trades columns.
+        ensure_schema()
+    except Exception:
+        logger.exception("Schema check failed; trading endpoints may not work")
     start_scheduler()
     yield
     # --- Shutdown ---

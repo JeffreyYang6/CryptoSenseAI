@@ -1,5 +1,5 @@
 // Typed client for the FastAPI backend. Requests go to this Next app and are
-// proxied to FastAPI by the rewrites in next.config.ts.
+// proxied to FastAPI by the route handlers in app/api/v1 (see lib/backend.ts).
 
 export type Candle = {
   ts: string;
@@ -55,6 +55,49 @@ export type Backtest = {
   curve: EquityPoint[];
 };
 
+export type TickResult = {
+  at: string;
+  mode: "paper" | "live";
+  status: "traded" | "validated" | "no_action" | "paused" | "skipped" | "error";
+  message: string;
+  signal: Signal | null;
+  probability: number | null;
+  candle_ts: string | null;
+};
+
+export type BotTrade = {
+  ts: string;
+  created_at: string;
+  side: "BUY" | "SELL";
+  qty: number;
+  price: number;
+  fee: number;
+  reason: string | null;
+  order_id: string | null;
+};
+
+export type TradingStatus = {
+  symbol: string;
+  mode: "paper" | "live";
+  enabled: boolean;
+  live_blockers: string[];
+  validate_only: boolean;
+  max_position_usd: number | null;
+  stop_loss_pct: number | null;
+  paper_starting_cash: number | null;
+  position: {
+    qty: number;
+    avg_entry: number | null;
+    price: number | null;
+    value: number | null;
+    cash: number | null;
+    equity: number | null;
+    pnl: number | null;
+  };
+  trades: BotTrade[];
+  last_tick: TickResult | null;
+};
+
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -64,10 +107,10 @@ export class ApiError extends Error {
   }
 }
 
-export async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
+export async function getJson<T>(path: string, signal?: AbortSignal, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(path, { signal, cache: "no-store" });
+    res = await fetch(path, { cache: "no-store", ...init, signal });
   } catch (err) {
     if ((err as Error).name === "AbortError") throw err;
     throw new ApiError(0, "Network error");
@@ -83,6 +126,14 @@ export async function getJson<T>(path: string, signal?: AbortSignal): Promise<T>
     throw new ApiError(res.status, detail);
   }
   return res.json() as Promise<T>;
+}
+
+export function postJson<T>(path: string, body: unknown, apiKey: string): Promise<T> {
+  return getJson<T>(path, undefined, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-api-key": apiKey },
+    body: JSON.stringify(body),
+  });
 }
 
 /** Backend timestamps are naive UTC ("2026-11-06T00:00:00"). */

@@ -23,6 +23,24 @@ def create_all() -> None:
     logger.info("Created tables: %s", ", ".join(sorted(Base.metadata.tables)))
 
 
+# Columns added to tables that may already exist. `create_all` never alters an
+# existing table, so these are applied by hand until Alembic is in place.
+_ADDED_COLUMNS = [
+    "ALTER TABLE trades ADD COLUMN IF NOT EXISTS fee DOUBLE PRECISION NOT NULL DEFAULT 0",
+    "ALTER TABLE trades ADD COLUMN IF NOT EXISTS reason VARCHAR(16)",
+]
+
+
+def ensure_schema() -> None:
+    """Idempotent: create missing tables and add missing columns."""
+    create_all()
+    if engine.dialect.name != "postgresql":  # ADD COLUMN IF NOT EXISTS is Postgres syntax
+        return
+    with engine.begin() as conn:
+        for stmt in _ADDED_COLUMNS:
+            conn.execute(text(stmt))
+
+
 def enable_timescale() -> None:
     """Enable the TimescaleDB extension and turn `candles` into a hypertable.
 
@@ -44,7 +62,7 @@ def enable_timescale() -> None:
 
 
 def main() -> None:
-    create_all()
+    ensure_schema()
     enable_timescale()
 
 

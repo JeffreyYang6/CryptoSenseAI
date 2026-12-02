@@ -12,6 +12,7 @@ from app.api.routes.sentiment import load_sentiment
 from app.core.config import settings
 from app.db.session import get_db
 from app.models.predictor import Predictor
+from app.trading.executor import _utcnow, closed_candles
 
 router = APIRouter(prefix="/predict", tags=["Predict"])
 
@@ -32,7 +33,9 @@ def predict(
 ) -> PredictionResponse:
     symbol = symbol or settings.base_symbol
 
-    df = load_candles(db, symbol, limit=200)
+    # Closed candles only, same as the trading bot: today's still-forming
+    # candle would give a signal that keeps changing until 00:00 UTC.
+    df = closed_candles(load_candles(db, symbol, limit=200), _utcnow())
     if df.empty:
         raise HTTPException(status_code=404, detail=f"No candles stored for {symbol}")
     # Latest *stored* sentiment, not a live fetch — a live HTTP + model-scoring
