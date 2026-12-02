@@ -78,6 +78,12 @@ class Settings(BaseModel):
     sentiment_backfill_start: str = Field(
         default_factory=lambda: os.getenv("SENTIMENT_BACKFILL_START", "2015-01-01")
     )
+    # Off on small hosts (e.g. Render's 512 MB free tier): scoring loads torch
+    # + the HF model, which won't fit. The current model doesn't use sentiment
+    # features, so trading is unaffected; run the jobs from another machine.
+    sentiment_jobs_enabled: bool = Field(
+        default_factory=lambda: os.getenv("SENTIMENT_JOBS_ENABLED", "true").lower() == "true"
+    )
 
     # --- Trading ---
     # Master switch. When False the bot only simulates trades (paper mode).

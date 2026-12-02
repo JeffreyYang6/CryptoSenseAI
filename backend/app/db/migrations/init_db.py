@@ -23,11 +23,14 @@ def create_all() -> None:
     logger.info("Created tables: %s", ", ".join(sorted(Base.metadata.tables)))
 
 
-# Columns added to tables that may already exist. `create_all` never alters an
-# existing table, so these are applied by hand until Alembic is in place.
+# Columns and constraints added to tables that may already exist. `create_all`
+# never alters an existing table, so these are applied by hand until Alembic
+# is in place.
 _ADDED_COLUMNS = [
     "ALTER TABLE trades ADD COLUMN IF NOT EXISTS fee DOUBLE PRECISION NOT NULL DEFAULT 0",
     "ALTER TABLE trades ADD COLUMN IF NOT EXISTS reason VARCHAR(16)",
+    # Same name as the model's UniqueConstraint, so it's skipped on fresh DBs.
+    "CREATE UNIQUE INDEX IF NOT EXISTS uq_trade_candle ON trades (symbol, ts, paper)",
 ]
 
 

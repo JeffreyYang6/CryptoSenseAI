@@ -1,0 +1,31 @@
+# Wakes the Render free-tier backend once a day after the UTC candle closes.
+# On boot the scheduler's startup catch-up ingests candles and runs the
+# trading tick (a no-op if that candle was already handled), so this one
+# request is enough to keep paper trading going daily.
+#
+# Setup: repo Settings -> Secrets and variables -> Actions -> Variables ->
+# add BACKEND_URL = https://<your-service>.onrender.com
+#
+# Not needed once the backend is on a paid (always-on) plan.
+name: Wake backend
+
+on:
+  schedule:
+    - cron: "20 0 * * *"   # 00:20 UTC; Actions often runs scheduled jobs late, which is fine
+  workflow_dispatch:
+
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Ping /health until the instance is up
+        env:
+          BACKEND_URL: ${{ vars.BACKEND_URL }}
+        run: |
+          if [ -z "$BACKEND_URL" ]; then echo "BACKEND_URL repo variable is not set"; exit 1; fi
+          for i in $(seq 1 10); do
+            if curl -fsS --max-time 60 "$BACKEND_URL/health"; then echo; echo "Backend is up"; exit 0; fi
+            echo "Attempt $i failed; retrying in 20s"; sleep 20
+          done
+          exit 1

@@ -24,6 +24,7 @@ from datetime import datetime, timedelta, timezone
 
 import pandas as pd
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -295,7 +296,11 @@ def _tick(db: Session, symbol: str, now: datetime) -> TickResult:
             reason=order.reason,
         )
     )
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:  # another instance recorded this candle between our check and now
+        db.rollback()
+        return TickResult(now, m, "skipped", f"Already traded on the {candle_ts:%Y-%m-%d} candle", **base)
     return TickResult(
         now, m, "traded",
         f"{order.side} {fill_qty:.8f} {symbol} @ {fill_price:,.2f} ({order.reason})",

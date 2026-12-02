@@ -1,0 +1,40 @@
+# Render Blueprint for the FastAPI backend + in-process scheduler.
+# Frontend goes on Vercel (set BACKEND_URL there to this service's URL).
+#
+# Free plan caveats:
+#   - The instance sleeps after ~15 min without HTTP traffic, and APScheduler
+#     sleeps with it. .github/workflows/wake-backend.yml pings /health daily
+#     after the candle closes; the startup catch-up then runs the trade.
+#   - 512 MB RAM: too small for torch + the sentiment model, so sentiment jobs
+#     are off. Keep running them locally (same Supabase DB) until upgrading.
+#
+# Never run more than one instance: the scheduler would fire in each.
+services:
+  - type: web
+    name: cryptosense-backend
+    runtime: python
+    plan: free            # switch to a paid plan to keep the scheduler awake
+    region: virginia      # same region as the Supabase DB (us-east-1)
+    rootDir: backend
+    # CPU-only torch first: the default Linux wheel pulls GBs of CUDA libs.
+    # Keep the version in sync with requirements.txt.
+    buildCommand: >-
+      pip install torch==2.13.0 --index-url https://download.pytorch.org/whl/cpu &&
+      pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.14.7     # matches the local venv
+      - key: ENVIRONMENT
+        value: production
+      - key: DATABASE_URL # Supabase *session pooler* string (IPv4)
+        sync: false
+      - key: CRYPTOCOMPARE_API_KEY
+        sync: false
+      - key: API_SECRET   # what you type in the dashboard to pause/resume
+        sync: false
+      - key: LIVE_TRADING
+        value: "false"
+      - key: SENTIMENT_JOBS_ENABLED
+        value: "false"    # set true once on a plan with >= 2 GB RAM

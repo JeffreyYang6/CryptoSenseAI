@@ -65,3 +65,23 @@ KRAKEN_VALIDATE_ONLY=true         # Kraken checks each order but doesn't place i
 Live mode only ever sells BTC the bot bought itself (tracked in `trades`), so
 other BTC in the Kraken account is left alone. The stop-loss is checked once
 a day at the daily close, not intraday.
+
+## Deploying (Render + Vercel)
+
+Backend on Render (`render.yaml`), frontend on Vercel, DB stays on Supabase.
+
+1. **Render:** New → Blueprint → pick this repo. Fill in `DATABASE_URL` (the
+   Supabase *session pooler* string), `CRYPTOCOMPARE_API_KEY` and `API_SECRET`.
+   Keep it at **one instance**: each instance runs its own scheduler.
+2. **Vercel:** import the repo with root directory `frontend`, and set
+   `BACKEND_URL=https://<your-service>.onrender.com`.
+3. **Free tier only:** Render's free instance sleeps after ~15 min idle, and the
+   scheduler sleeps with it. Add a repo variable `BACKEND_URL` (Settings →
+   Secrets and variables → Actions → Variables) so
+   `.github/workflows/wake-backend.yml` wakes it daily at 00:20 UTC; the
+   startup catch-up then runs that day's tick. Sentiment jobs are off
+   (`SENTIMENT_JOBS_ENABLED=false`) because torch doesn't fit in 512 MB; run
+   the backend locally to keep sentiment collection going.
+
+On a paid plan: remove the workflow, and set `SENTIMENT_JOBS_ENABLED=true`
+if the instance has at least 2 GB of RAM.

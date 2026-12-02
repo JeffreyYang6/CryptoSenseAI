@@ -74,6 +74,10 @@ class Trade(Base):
     fee: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)  # quote currency (USD)
     reason: Mapped[str | None] = mapped_column(String(16), nullable=True)  # signal / stop_loss
 
+    # At most one trade per candle per mode, enforced by the DB so two backend
+    # instances (e.g. overlapping during a deploy) can't both record one.
+    __table_args__ = (UniqueConstraint("symbol", "ts", "paper", name="uq_trade_candle"),)
+
 
 class BotState(Base):
     """Single-row switch the dashboard flips to pause/resume the bot.

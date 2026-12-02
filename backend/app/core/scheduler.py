@@ -35,10 +35,11 @@ def _run_pipeline() -> None:
     except Exception:  # pragma: no cover - keep going so sentiment still updates
         logger.exception("Candle ingestion failed; continuing")
 
-    try:
-        ingest_latest_sentiment(settings.base_symbol)
-    except Exception:  # pragma: no cover - don't let sentiment failures kill the tick
-        logger.exception("Sentiment ingestion failed; continuing")
+    if settings.sentiment_jobs_enabled:
+        try:
+            ingest_latest_sentiment(settings.base_symbol)
+        except Exception:  # pragma: no cover - don't let sentiment failures kill the tick
+            logger.exception("Sentiment ingestion failed; continuing")
 
     _trade()
 
@@ -68,6 +69,9 @@ def _crawl_sentiment_backward() -> None:
 
     from app.data.sentiment import backfill, fill_gaps
 
+    if not settings.sentiment_jobs_enabled:
+        logger.info("Sentiment jobs disabled (SENTIMENT_JOBS_ENABLED=false); skipping backward crawl")
+        return
     target = datetime.fromisoformat(settings.sentiment_backfill_start).replace(tzinfo=timezone.utc)
     try:
         fill_gaps(settings.base_symbol, max_pages=500)

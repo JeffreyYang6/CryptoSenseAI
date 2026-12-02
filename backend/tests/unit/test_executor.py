@@ -146,6 +146,21 @@ def test_paper_buy_then_idempotent_then_sell(db, market):
     assert executor.run_tick("BTC/USD", now=NOW).status == "skipped"  # same candle: still no second trade
 
 
+def test_db_rejects_second_trade_on_same_candle(db):
+    from sqlalchemy.exc import IntegrityError
+
+    def trade(paper):
+        return Trade(symbol="BTC/USD", ts=datetime(2026, 11, 27), side="BUY", qty=1.0, price=100.0,
+                     paper=paper, created_at=NOW)
+
+    with db() as s:
+        s.add_all([trade(True), trade(False)])  # paper and live are tracked separately
+        s.commit()
+        s.add(trade(True))
+        with pytest.raises(IntegrityError):
+            s.commit()
+
+
 def test_stale_data_skips(db, market):
     with db() as s:
         executor.set_enabled(s, True)
