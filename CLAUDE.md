@@ -41,7 +41,7 @@ Local (dev) vs. production hosting:
 
 Prod layout: Vercel (frontend) → FastAPI on Render (backend + scheduler) → Supabase (DB). Connected via env vars (`BACKEND_URL`, `DATABASE_URL`). The browser only talks to the Next app; its route handlers forward to FastAPI. Setup steps are in the README.
 
-Render free tier: the instance sleeps when idle, so `.github/workflows/wake-backend.yml` wakes it daily after the candle closes. It has 512 MB RAM, too little for torch, so sentiment jobs are off there (`SENTIMENT_JOBS_ENABLED=false`).
+Render free tier: the instance sleeps when idle, so `.github/workflows/wake-backend.yml` wakes it daily after the candle closes. It has 512 MB RAM, too little for torch, so sentiment jobs are off there (`SENTIMENT_JOBS_ENABLED=false`). `.github/workflows/collect-sentiment.yml` collects sentiment on GitHub Actions instead, right after each wake-up (needs repo secrets `DATABASE_URL` and `CRYPTOCOMPARE_API_KEY`). Don't also run a backend with sentiment jobs on at the same time: both spend the same CryptoCompare rate limit.
 
 Auth — two separate concerns:
 - User login: none (solo bot). Writes to the bot (pause/resume, run now) need the `X-API-Key` header to match `API_SECRET`. The dashboard asks for it. Read endpoints are public: anyone with the backend URL can see prices, signals and trades. Add accounts (JWT, or Clerk/Auth0/Supabase Auth) when multi-user.

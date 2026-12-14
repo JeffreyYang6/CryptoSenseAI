@@ -183,12 +183,16 @@ def upsert_sentiment(symbol: str, df: pd.DataFrame) -> int:
 
 
 def ingest_latest(symbol: str | None = None) -> int:
-    """Fetch, score, and store today's sentiment for `symbol` (scheduler tick)."""
+    """Store yesterday's sentiment for `symbol`, the newest complete UTC day (scheduler tick).
+
+    Crawls from the newest article back past the start of yesterday. Today
+    is still filling up, so it isn't stored; older holes are `fill_gaps`'s job.
+    """
     symbol = symbol or settings.base_symbol
     logger.info("Ingesting latest sentiment for %s", symbol)
-    articles = _fetch_articles(symbol)
-    daily = _aggregate_daily(_score_articles(articles))
-    return upsert_sentiment(symbol, daily)
+    today = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    rows, _, _ = _crawl_back(symbol, None, int(today.timestamp()) - 86_400, max_pages=20)
+    return rows
 
 
 def _oldest_stored_ts(symbol: str) -> datetime | None:
@@ -198,17 +202,37 @@ def _oldest_stored_ts(symbol: str) -> datetime | None:
         ).scalar()
 
 
+def _utc_day(ts: pd.Series) -> pd.Series:
+    return pd.to_datetime(ts, utc=True).dt.floor("D").dt.tz_localize(None)
+
+
+def _save_days(symbol: str, scored: pd.DataFrame | None, before: pd.Timestamp) -> int:
+    """Aggregate scored articles per UTC day and store the days before `before`."""
+    if scored is None or scored.empty:
+        return 0
+    daily = _aggregate_daily(scored)
+    return upsert_sentiment(symbol, daily[daily["ts"] < before])
+
+
 def _crawl_back(symbol: str, lts: int | None, stop_ts: int, max_pages: int) -> tuple[int, int, bool]:
     """Page backward from `lts` (None = newest) until reaching `stop_ts`.
 
-    Scores and upserts *per page*, so partial progress survives a rate limit
-    or interruption. Returns (rows upserted, pages fetched, rate_limited).
-    Shared by `backfill` (extends the oldest edge) and `fill_gaps` (repairs
-    holes left while the backend was down).
+    Stores a day only once the crawl has paged past its start. Rows are
+    insert-only, so a day saved from the first page that reached it would
+    keep that partial count for good. Before 2026-12-14 that happened to
+    every day split across two pages, and to every day with more than one
+    page (50 articles) of news. For the same reason today, which is still
+    filling up, is never stored. Days are stored as they complete, so a rate
+    limit or interruption loses only the day in progress; the next run
+    fetches it again. Returns (rows upserted, pages fetched, rate_limited).
+    Shared by `backfill` (extends the oldest edge), `fill_gaps` (repairs
+    holes left while the backend was down) and `ingest_latest`.
     """
     total = 0
     pages = 0
     floor_ts: int | None = None
+    today = pd.Timestamp.now(tz="UTC").floor("D").tz_localize(None)
+    pending: pd.DataFrame | None = None  # scored articles of days not complete yet
     for _ in range(max_pages):
         try:
             articles = _fetch_articles(symbol, lts=lts)
@@ -223,6 +247,8 @@ def _crawl_back(symbol: str, lts: int | None, stop_ts: int, max_pages: int) -> t
 
         if not articles:
             logger.info("Reached the end of the archive at page %d", pages)
+            # Nothing older exists, so the day held back is complete too.
+            total += _save_days(symbol, pending, before=today)
             break
 
         oldest_ts = articles[-1]["published_on"]
@@ -231,8 +257,15 @@ def _crawl_back(symbol: str, lts: int | None, stop_ts: int, max_pages: int) -> t
             break
         floor_ts = oldest_ts
 
-        daily = _aggregate_daily(_score_articles(articles))
-        total += upsert_sentiment(symbol, daily)
+        scored = _score_articles(articles)
+        if pending is not None and not pending.empty:
+            scored = pd.concat([pending, scored], ignore_index=True)
+        # Days after the oldest article's day are complete. That day itself
+        # may continue on the next page, so hold it back.
+        oldest_day = pd.Timestamp(oldest_ts, unit="s").floor("D")
+        complete = _utc_day(scored["ts"]) > oldest_day
+        total += _save_days(symbol, scored[complete], before=today)
+        pending = scored[~complete]
 
         if oldest_ts <= stop_ts:
             break

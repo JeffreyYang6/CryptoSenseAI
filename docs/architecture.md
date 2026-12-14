@@ -32,7 +32,7 @@ once.
 
 | Job | When | What it does |
 | --- | ---- | ------------ |
-| `daily_pipeline` | 00:05 | Ingest the latest candles, ingest today's news sentiment (if enabled), then run the trading tick. |
+| `daily_pipeline` | 00:05 | Ingest the latest candles, store yesterday's news sentiment (if enabled), then run the trading tick. |
 | `sentiment_backfill_crawl` | 00:15 | Fill holes inside the stored sentiment range (newest first), then extend history back toward `SENTIMENT_BACKFILL_START`, until CryptoCompare's rate limit stops it. Skipped when `SENTIMENT_JOBS_ENABLED=false`. |
 | `startup_catchup` | 30s after start | Catch candles up, run the trading tick (no-op if today's candle was already handled), then run the sentiment crawl. This covers days the backend was off, since the job store is in memory and missed runs aren't replayed. |
 
@@ -50,9 +50,17 @@ for longer than that window. Each candle is keyed by its open time, in UTC.
 **Sentiment** comes from CryptoCompare's News API. Each headline is scored
 with `ElKulako/cryptobert` as P(bullish) − P(bearish), then averaged per UTC
 day into `score` (−1..+1) and `sample_size`. The model loads lazily on first
-use, so torch only costs memory when a sentiment job actually runs. History
+use, so torch only costs memory when a sentiment job actually runs. Only
+complete days are stored: the crawl holds a day back until it has paged
+past that day's start, and never stores the current UTC day. History
 builds up slowly because of the rate limit; see the sentiment section of
 [future-directions.md](./future-directions.md).
+
+On the Render free tier the sentiment jobs are off (torch doesn't fit), and
+`.github/workflows/collect-sentiment.yml` runs `scripts/collect_sentiment.py`
+on GitHub Actions instead: yesterday, then gaps, then further back. It runs
+after each "Wake backend" run, so the backend fetches its candles before
+this job spends the shared CryptoCompare rate limit.
 
 ## Model lifecycle
 

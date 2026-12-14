@@ -175,3 +175,13 @@ for torch (a paid Render plan, an always-on machine, or a scheduled CI job
 with the DB credentials as secrets). Lowering `SENTIMENT_BACKFILL_START` to a
 more recent year would also shorten the wait, at the cost of fewer
 market regimes in the test.
+
+**Update (2026-12-14): partial days fixed, crawl moved to GitHub Actions.**
+The crawl scored and stored each page (~50 articles) on its own, and rows
+are insert-only. A day split across two pages kept only the part on the
+first page, and no day could hold more than 50 articles. Stored sample
+sizes showed it: a maximum of exactly 50, and neighbours like 8 then 3. The
+crawl now stores a day only once it has paged past the day's start, and
+never stores the current day. The 66 days stored before the fix have
+partial counts. `.github/workflows/collect-sentiment.yml` now runs the
+collection daily on GitHub Actions, so it no longer depends on the laptop.

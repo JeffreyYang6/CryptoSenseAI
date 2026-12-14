@@ -6,7 +6,8 @@
 #     sleeps with it. .github/workflows/wake-backend.yml pings /health daily
 #     after the candle closes; the startup catch-up then runs the trade.
 #   - 512 MB RAM: too small for torch + the sentiment model, so sentiment jobs
-#     are off. Keep running them locally (same Supabase DB) until upgrading.
+#     are off. .github/workflows/collect-sentiment.yml collects sentiment on
+#     GitHub Actions instead (same Supabase DB).
 #
 # Never run more than one instance: the scheduler would fire in each.
 services:

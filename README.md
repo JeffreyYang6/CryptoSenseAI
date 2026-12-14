@@ -136,8 +136,11 @@ Backend on Render (`render.yaml`), frontend on Vercel, DB stays on Supabase.
    Secrets and variables → Actions → Variables) so
    `.github/workflows/wake-backend.yml` wakes it daily at 00:20 UTC; the
    startup catch-up then runs that day's tick. Sentiment jobs are off
-   (`SENTIMENT_JOBS_ENABLED=false`) because torch doesn't fit in 512 MB; run
-   the backend locally to keep sentiment collection going.
+   (`SENTIMENT_JOBS_ENABLED=false`) because torch doesn't fit in 512 MB.
+   `.github/workflows/collect-sentiment.yml` collects sentiment on GitHub
+   Actions instead, right after each wake-up. Add repo secrets
+   `DATABASE_URL` and `CRYPTOCOMPARE_API_KEY` (same Settings page, Secrets
+   tab) for it.
 4. Open the Vercel URL, enter `API_SECRET` in the Trading bot panel and
    press **Resume bot** to start paper trading.
 
