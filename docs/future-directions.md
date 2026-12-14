@@ -1,8 +1,37 @@
-# Future directions (parked, not scheduled)
+# Model findings and future directions
 
-Ideas surfaced during model work that are worth revisiting later but are
-explicitly **not** next — see [CLAUDE.md](../CLAUDE.md) for the active plan
-(sentiment analysis, step 6, is next).
+What the model work has shown so far, ideas worth revisiting that aren't
+scheduled, and the history of the sentiment data source. See
+[CLAUDE.md](../CLAUDE.md) for the active plan and its status.
+
+## Model findings: no directional edge yet
+
+Latest walk-forward run (2026-12-08): `python -m scripts.evaluate
+--no-sentiment --fee 0.004`, 20 price features, 3-class BUY/SELL/HOLD,
+next-day horizon, 5 expanding folds of ~717 days each.
+
+| Fold | Accuracy | Baseline | Edge | Strategy | Buy & hold |
+| ---- | -------- | -------- | ---- | -------- | ---------- |
+| 1 | 0.356 | 0.283 | +0.073 | −14.8% | +242.9% |
+| 2 | 0.381 | 0.361 | +0.020 | +244.9% | +966.2% |
+| 3 | 0.358 | 0.305 | +0.053 | −72.0% | −53.4% |
+| 4 | 0.347 | 0.439 | −0.092 | +94.0% | +509.7% |
+| 5 | 0.385 | 0.452 | −0.067 | −27.7% | −42.9% |
+| **Mean** | **0.365** | **0.368** | **−0.003 ± 0.065** | **+44.9%** | **+324.5%** |
+
+Accuracy is no better than always predicting the most common class, and
+the strategy trails buy-and-hold in 4 of 5 folds. The only fold where it
+beat buy-and-hold (fold 5, the most recent ~2 years) is one where buy-and-hold
+lost money and the strategy lost less, which a model that's often flat gets
+for free in a falling market. Earlier tests with fewer features, more folds
+and a 3-day horizon came out the same way.
+
+The registered model (`20260705_012918`, 8 features) is older still and
+scored 0.319 test accuracy, below the ~0.33 of guessing among three classes.
+
+Until a walk-forward run shows a positive edge that holds across folds and
+survives fees, treat paper trading as a test of the plumbing, not of the
+strategy.
 
 ## Volatility / options trading (parked until after sentiment)
 
@@ -13,8 +42,7 @@ spot buy/sell.
 **Why this looked promising:**
 - Directional prediction (the current model) has repeatedly shown ~no edge
   across several honest tests — more features, finer walk-forward fold
-  granularity, longer (3-day) horizon. See the `model-baseline-findings`
-  history for details.
+  granularity, longer (3-day) horizon. See "Model findings" above.
 - Volatility clustering (GARCH-type effects) is one of the most robust,
   reproducible stylized facts in quantitative finance — much more robust than
   short-horizon directional predictability.
@@ -57,6 +85,10 @@ the same standard we've held the direction model to.
 **Decision (2026-08-05):** parked. Sentiment analysis (plan step 6) goes
 first; revisit this after.
 
+**Update (2026-12-08):** the sentiment pipeline is built, but testing it is
+blocked until news history covers several years (see below). The cheap
+realized-volatility check above needs no new data and is still untried.
+
 ## Sentiment (plan step 6) — data source history
 
 **Data source:** CryptoCompare News API (`app/data/sentiment.py`), scored
@@ -78,7 +110,7 @@ covering the full candle history. This removes the provisional-verdict
 caveat that applied under CryptoPanic — `scripts/backfill_sentiment.py` can
 now build real historical coverage, so `scripts/evaluate.py`'s
 `--no-sentiment` A/B comparison can be walk-forward validated across regimes
-the same way the price-only baseline in `model-baseline-findings` was.
+the same way the price-only baseline was (see "Model findings" above).
 Caveat: a full multi-year backfill is a lot of requests plus CPU-bound
 scoring (one HF model call per headline) — expect it to take a while, and
 prefer widening `--start` incrementally over pulling everything in one run.
@@ -129,3 +161,17 @@ Fixes:
 Coverage still only grows while the backend runs. The dashboard's
 "Sentiment history" tile shows progress and the queued gaps
 (`GET /api/v1/sentiment/coverage`).
+
+**Status (2026-12-08): still stalled.** 66 days stored, spread between
+2026-07-22 and 2026-11-28, against 4,354 days of candles (2015 onward). The
+oldest edge hasn't moved since August. The crawl only runs when the backend
+runs with sentiment jobs on, which in practice means a laptop that's often
+off; the Render free tier has them disabled (torch doesn't fit in 512 MB).
+That's too little history for a walk-forward A/B: in every fold the training
+rows would have no sentiment at all.
+
+To make progress, the crawl needs a host that runs daily with enough memory
+for torch (a paid Render plan, an always-on machine, or a scheduled CI job
+with the DB credentials as secrets). Lowering `SENTIMENT_BACKFILL_START` to a
+more recent year would also shorten the wait, at the cost of fewer
+market regimes in the test.

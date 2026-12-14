@@ -2,13 +2,14 @@
 
 Project documentation for CryptoSenseAI.
 
-See the root [CLAUDE.md](../CLAUDE.md) for the plan, stack, and deployment notes.
+See the root [CLAUDE.md](../CLAUDE.md) for the plan, its status, the stack
+and deployment notes, and the root [README](../README.md) for running
+locally, common tasks (backfill, train, evaluate), bot settings and
+deploying.
 
 Docs:
-- [design.md](./design.md) — trading design decisions (cadence, signal semantics, risk overlay, model memory)
-- [future-directions.md](./future-directions.md) — parked ideas not on the active plan (e.g. volatility/options trading)
+- [architecture.md](./architecture.md) — data pipeline, scheduler jobs, model lifecycle, trade execution, DB tables, API endpoints
+- [design.md](./design.md) — trading design decisions (cadence, closed candles, signal semantics, risk overlay, paper vs. live, model memory)
+- [future-directions.md](./future-directions.md) — model findings (no edge yet), parked ideas (volatility/options), sentiment data-source history and coverage status
 
-Docs to add as the project grows:
-- `architecture.md` — data pipeline, model lifecycle, scheduler, trade execution
-- `api.md` — endpoint reference (also auto-served at `/docs` by FastAPI)
-- `runbook.md` — local setup, backfill, training, deploy
+The backend also serves interactive API docs at `/docs` (FastAPI).

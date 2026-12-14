@@ -1,36 +1,56 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# CryptoSenseAI frontend
 
-## Getting Started
+Next.js 16 dashboard for the CryptoSenseAI backend: BTC price, news
+sentiment and its backfill coverage, today's model signal, the backtest
+against buy-and-hold, and the trading bot panel (pause/resume, run now,
+position and trades).
 
-First, run the development server:
+## Run
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+```sh
+npm install   # once
+npm run dev   # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The backend must be running too (see the root [README](../README.md)).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Env var | Default | Purpose |
+| ------- | ------- | ------- |
+| `BACKEND_URL` | `http://127.0.0.1:8000` | Where the FastAPI backend is. Read on the server only. |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Other scripts: `npm run build`, `npm run start`, `npm run lint`.
 
-## Learn More
+## How it talks to the backend
 
-To learn more about Next.js, take a look at the following resources:
+The browser only calls this Next app. Route handlers forward to
+`BACKEND_URL`, so there's no CORS setup and nothing backend-specific in the
+client bundle:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- `app/api/v1/[...path]/route.ts`: GET and POST passthrough to `/api/v1/*`.
+  POSTs pass along the `X-API-Key` header the user typed in the bot panel.
+  The server never adds a key itself.
+- `app/backend-health/route.ts`: forwards to `/health` for the "backend
+  down" banner.
+- `lib/backend.ts`: the shared `forward()`. These are route handlers rather
+  than `next.config` rewrites because the rewrite proxy truncated the
+  ~0.5 MB `/backtest` response.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Code
 
-## Deploy on Vercel
+| Path | What |
+| ---- | ---- |
+| `components/Dashboard.tsx` | The page: tiles, date range and fee filters, price / sentiment / backtest cards |
+| `components/BotPanel.tsx` | Trading bot status and controls. The API key is kept in `localStorage`; "Lock" clears it. |
+| `components/TimeChart.tsx`, `DataTable.tsx` | Chart and table used by the cards |
+| `components/useApi.ts` | Fetch hook with loading/error state |
+| `lib/api.ts` | Response types matching the backend |
+| `lib/metrics.ts`, `lib/format.ts` | Backtest window stats and number/date formatting |
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+The "Out-of-sample" date range starts at the model's training cutoff
+(`oos_start` from `/backtest`). Earlier rows were in the training set, so
+backtest results there flatter the model.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Deploy
+
+Vercel, with the root directory set to `frontend` and `BACKEND_URL` set to
+the Render service URL. See "Deploying" in the root README.
